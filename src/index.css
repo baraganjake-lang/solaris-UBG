@@ -4,7 +4,7 @@
 @layer base {
   :root {
     --font-cursive: 'Dancing Script', cursive;
-    --font-display: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
   }
@@ -36,11 +36,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Flat dark-green-tinted obsidian panel */
+/* Grounded dark surface */
 .solaris-panel {
-  background-color: rgba(10, 14, 12, 0.9);
+  background-color: rgba(11, 13, 12, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(14px);
 }
 
 /* Range slider */
@@ -56,16 +55,16 @@ input[type='range'].solaris-range {
 input[type='range'].solaris-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   border-radius: 9999px;
-  background: #34d399;
+  background: #e4e4e7;
   cursor: pointer;
   transition: transform 150ms ease;
 }
 
 input[type='range'].solaris-range::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.12);
 }
 
 /* Subtle dark scrollbar */
@@ -81,5 +80,5 @@ input[type='range'].solaris-range::-webkit-slider-thumb:hover {
   border-radius: 9999px;
 }
 .solaris-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(52, 211, 153, 0.35);
+  background: rgba(255, 255, 255, 0.25);
 }

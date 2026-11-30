@@ -75,6 +75,7 @@ export interface AuthUser {
   isAdmin: boolean;
   timeoutUntil: string | null;
   friends: string[];
+  nameColor?: string;
 }
 
 export interface PublicProfile {
@@ -97,6 +98,7 @@ export interface PublicProfile {
   timeoutUntil: string | null;
   history: ModerationEntry[];
   isFriend: boolean;
+  nameColor?: string;
 }
 
 export interface ChatMessage {
@@ -107,6 +109,8 @@ export interface ChatMessage {
   authorAvatarUrl: string;
   authorStreak: number;
   authorRoles: RoleItem[];
+  authorMaxRank?: number;
+  authorNameColor?: string;
   content: string;
   replyToId?: string;
   replyToAuthor?: string;

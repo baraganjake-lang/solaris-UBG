@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ExternalLink,
-  Globe,
   Home,
   Lock,
   RotateCw,
@@ -80,13 +79,13 @@ export function BrowseView({
   ];
 
   return (
-    <div className="flex h-full w-full flex-col p-4 pt-16 sm:p-6 sm:pt-16">
-      <div className="solaris-panel mx-auto flex w-full max-w-4xl items-center gap-1.5 rounded-full p-2">
+    <div className="flex h-full w-full flex-col bg-[#080a09]/92 pt-14 md:pt-0">
+      <div className="flex items-center gap-1.5 border-b border-white/[0.08] bg-[#070908] px-3 py-2.5">
         <button
           type="button"
           onClick={onBackHome}
           aria-label="Back to Home"
-          className="rounded-full p-2 text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+          className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -94,7 +93,7 @@ export function BrowseView({
           type="button"
           onClick={onBackHome}
           aria-label="Solaris Home"
-          className="rounded-full p-2 text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+          className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
         >
           <Home className="h-4 w-4" />
         </button>
@@ -102,15 +101,15 @@ export function BrowseView({
           type="button"
           onClick={() => setIframeKey((k) => k + 1)}
           aria-label="Refresh"
-          className="rounded-full p-2 text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+          className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
         >
-          <RotateCw className="h-4 w-4" />
+          <RotateCw className="h-3.5 w-3.5" />
         </button>
 
         <form onSubmit={handleSubmit} className="flex flex-1 items-center gap-2">
-          <div className="flex flex-1 items-center gap-2.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-4 py-2 focus-within:border-white/35">
+          <div className="flex flex-1 items-center gap-2 rounded-lg border border-white/[0.09] bg-black/50 px-3 py-1.5 focus-within:border-white/30">
             {isUrl ? (
-              <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
+              <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
             ) : (
               <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
             )}
@@ -119,7 +118,7 @@ export function BrowseView({
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Search or enter address"
-              className="w-full bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+              className="w-full bg-transparent text-xs text-white placeholder:text-zinc-500 focus:outline-none"
             />
           </div>
         </form>
@@ -128,24 +127,24 @@ export function BrowseView({
           href={resolvedUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold whitespace-nowrap text-black hover:bg-zinc-200"
+          className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-black hover:bg-zinc-200"
         >
           <span>Open</span>
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>
 
-      <div className="solaris-panel mx-auto mt-4 flex w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-2xl">
+      <div className="flex flex-1 flex-col overflow-hidden">
         {showEmbed ? (
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-2.5 text-xs text-zinc-400">
+            <div className="flex items-center justify-between border-b border-white/[0.07] bg-black/40 px-4 py-2 text-xs text-zinc-400">
               <span className="truncate font-mono-tabular">{resolvedUrl}</span>
               <button
                 type="button"
                 onClick={() => setShowEmbed(false)}
-                className="ml-3 rounded-full px-3 py-1 text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                className="ml-3 rounded-md px-2.5 py-1 text-zinc-300 hover:bg-white/[0.08] hover:text-white"
               >
-                Close Preview
+                Close preview
               </button>
             </div>
             <iframe
@@ -157,12 +156,12 @@ export function BrowseView({
             />
           </div>
         ) : (
-          <div className="solaris-scroll flex flex-1 flex-col justify-between overflow-y-auto p-6 sm:p-8">
-            <div>
+          <div className="solaris-scroll flex flex-1 flex-col justify-between overflow-y-auto p-6 sm:p-10">
+            <div className="mx-auto w-full max-w-3xl">
               <h2 className="text-xl font-semibold text-white">
                 {isUrl ? resolvedUrl : initialQuery}
               </h2>
-              <p className="mt-1.5 text-xs text-zinc-400">
+              <p className="mt-1 text-xs text-zinc-400">
                 {isUrl ? 'External page' : `${settings.searchEngine} search`}
               </p>
 
@@ -171,36 +170,36 @@ export function BrowseView({
                   href={resolvedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
                 >
-                  <span>Open in New Tab</span>
+                  <span>Open in new tab</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
 
                 <button
                   type="button"
                   onClick={() => setShowEmbed(true)}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.09]"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.09]"
                 >
-                  <span>Preview Here</span>
+                  <span>Preview here</span>
                 </button>
               </div>
-            </div>
 
-            <div className="mt-8 border-t border-white/[0.08] pt-5">
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {quickDestinations.map((dest) => (
-                  <a
-                    key={dest.label}
-                    href={dest.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.07] hover:text-white"
-                  >
-                    <span>{dest.label}</span>
-                    <ExternalLink className="h-3.5 w-3.5 text-zinc-500 group-hover:text-white" />
-                  </a>
-                ))}
+              <div className="mt-8 border-t border-white/[0.08] pt-6">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {quickDestinations.map((dest) => (
+                    <a
+                      key={dest.label}
+                      href={dest.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <span>{dest.label}</span>
+                      <ExternalLink className="h-3.5 w-3.5 text-zinc-500 group-hover:text-white" />
+                    </a>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

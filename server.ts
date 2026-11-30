@@ -54,6 +54,7 @@ interface StoredUser {
   timeoutUntil: string | null;
   history: ModerationEntry[];
   friends: string[];
+  nameColor?: string;
 }
 
 interface ChatMessageRecord {
@@ -155,6 +156,7 @@ function normalizeStoredUser(raw: Partial<StoredUser>): StoredUser {
     timeoutUntil: typeof raw.timeoutUntil === 'string' ? raw.timeoutUntil : null,
     history: Array.isArray(raw.history) ? raw.history : [],
     friends: Array.isArray(raw.friends) ? raw.friends : [],
+    nameColor: typeof raw.nameColor === 'string' ? raw.nameColor : '',
   };
 }
 
@@ -162,6 +164,8 @@ function readStore(): SolarisStore {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, {recursive: true});
   }
+
+  let store: SolarisStore;
 
   if (!fs.existsSync(STATE_FILE)) {
     let migratedUsers: StoredUser[] = [];
@@ -175,7 +179,7 @@ function readStore(): SolarisStore {
         migratedUsers = [];
       }
     }
-    const initial: SolarisStore = {
+    store = {
       users: migratedUsers,
       roles: [],
       messages: [],
@@ -183,32 +187,57 @@ function readStore(): SolarisStore {
       voiceMembers: [],
       raidMode: false,
     };
-    writeStore(initial);
-    return initial;
+  } else {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) as Partial<SolarisStore>;
+      store = {
+        users: Array.isArray(parsed.users)
+          ? parsed.users.map(normalizeStoredUser)
+          : [],
+        roles: Array.isArray(parsed.roles) ? parsed.roles : [],
+        messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+        reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+        voiceMembers: Array.isArray(parsed.voiceMembers) ? parsed.voiceMembers : [],
+        raidMode: Boolean(parsed.raidMode),
+      };
+    } catch {
+      store = {
+        users: [],
+        roles: [],
+        messages: [],
+        reports: [],
+        voiceMembers: [],
+        raidMode: false,
+      };
+    }
   }
 
-  try {
-    const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) as Partial<SolarisStore>;
-    return {
-      users: Array.isArray(parsed.users)
-        ? parsed.users.map(normalizeStoredUser)
-        : [],
-      roles: Array.isArray(parsed.roles) ? parsed.roles : [],
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      reports: Array.isArray(parsed.reports) ? parsed.reports : [],
-      voiceMembers: Array.isArray(parsed.voiceMembers) ? parsed.voiceMembers : [],
-      raidMode: Boolean(parsed.raidMode),
+  let founderRole = store.roles.find(
+    (r) => r.id === 'role-founder' || r.name.toLowerCase() === 'founder',
+  );
+  if (!founderRole) {
+    founderRole = {
+      id: 'role-founder',
+      name: 'Founder',
+      rank: 950,
+      color1: '#fcd34d',
+      color2: '#f59e0b',
+      permissions: {...ALL_TRUE_PERMS},
     };
-  } catch {
-    return {
-      users: [],
-      roles: [],
-      messages: [],
-      reports: [],
-      voiceMembers: [],
-      raidMode: false,
-    };
+    store.roles.push(founderRole);
   }
+
+  for (const u of store.users) {
+    if (OWNER_USERNAMES.has(u.username.toLowerCase())) {
+      u.coins = 999999;
+      if (!u.roleIds.includes(founderRole.id)) {
+        u.roleIds.push(founderRole.id);
+      }
+    }
+  }
+
+  writeStore(store);
+  return store;
 }
 
 function writeStore(store: SolarisStore): void {
@@ -359,12 +388,13 @@ function getEffectiveAuthority(user: StoredUser, allRoles: RoleItem[]) {
 
 function toAuthUser(user: StoredUser, allRoles: RoleItem[]) {
   const auth = getEffectiveAuthority(user, allRoles);
+  const coins = auth.isOwner ? 999999 : user.coins;
   return {
     username: user.username,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     bio: user.bio,
-    coins: user.coins,
+    coins,
     streak: user.streak,
     lastActiveDate: user.lastActiveDate,
     createdAt: user.createdAt,
@@ -376,6 +406,7 @@ function toAuthUser(user: StoredUser, allRoles: RoleItem[]) {
     isAdmin: auth.isAdmin,
     timeoutUntil: user.timeoutUntil,
     friends: user.friends,
+    nameColor: user.nameColor || '',
   };
 }
 
@@ -434,14 +465,102 @@ interface HyperbeamSessionRecord {
   adminToken: string;
   startUrl: string;
   createdAt: string;
+  lastActivityAt: number;
 }
 
 const activeHyperbeamSessions = new Map<string, HyperbeamSessionRecord>();
 
 function getHyperbeamApiKey(): string | null {
-  const key = process.env.HYPERBEAM_API_KEY?.trim();
-  if (!key || key === 'MY_HYPERBEAM_API_KEY') return null;
-  return key;
+  const candidates = [
+    process.env.HYPERBEAM_API_KEY?.trim(),
+    process.env.VITE_HYPERBEAM_API_KEY?.trim(),
+  ];
+  for (const key of candidates) {
+    if (key && key !== 'MY_HYPERBEAM_API_KEY') {
+      return key;
+    }
+  }
+  return null;
+}
+
+async function isHyperbeamSessionAlive(
+  sessionId: string,
+  apiKey: string,
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `https://engine.hyperbeam.com/v0/vm/${encodeURIComponent(sessionId)}`,
+      {headers: {Authorization: `Bearer ${apiKey}`}},
+    );
+    if (res.status === 404 || res.status === 410) return false;
+    if (!res.ok) return true;
+    const data = (await res.json().catch(() => ({}))) as {
+      termination_date?: string | null;
+    };
+    return !data.termination_date;
+  } catch {
+    return true;
+  }
+}
+
+async function reclaimIdleHyperbeamVm(apiKey: string): Promise<boolean> {
+  try {
+    const listRes = await fetch('https://engine.hyperbeam.com/v0/vm', {
+      headers: {Authorization: `Bearer ${apiKey}`},
+    });
+    if (!listRes.ok) return false;
+    const raw = (await listRes.json().catch(() => null)) as
+      | Array<{id?: string; session_id?: string}>
+      | {results?: Array<{id?: string; session_id?: string}>}
+      | null;
+    const list = Array.isArray(raw)
+      ? raw
+      : Array.isArray(raw?.results)
+        ? raw.results
+        : [];
+    const activeIds = list
+      .map((item) => item.session_id || item.id)
+      .filter((id): id is string => Boolean(id));
+    if (activeIds.length === 0) return false;
+
+    const trackedBySessionId = new Map<string, HyperbeamSessionRecord>();
+    for (const rec of activeHyperbeamSessions.values()) {
+      trackedBySessionId.set(rec.sessionId, rec);
+    }
+
+    // Prefer orphaned VMs (not tracked in memory), otherwise oldest idle tracked VM
+    let targetId = activeIds.find((id) => !trackedBySessionId.has(id));
+    if (!targetId) {
+      let oldestRec: HyperbeamSessionRecord | null = null;
+      for (const id of activeIds) {
+        const rec = trackedBySessionId.get(id);
+        if (rec && (!oldestRec || rec.lastActivityAt < oldestRec.lastActivityAt)) {
+          oldestRec = rec;
+        }
+      }
+      if (oldestRec && Date.now() - oldestRec.lastActivityAt > 45_000) {
+        targetId = oldestRec.sessionId;
+      }
+    }
+    if (!targetId) return false;
+
+    await fetch(
+      `https://engine.hyperbeam.com/v0/vm/${encodeURIComponent(targetId)}`,
+      {
+        method: 'DELETE',
+        headers: {Authorization: `Bearer ${apiKey}`},
+      },
+    ).catch(() => {});
+
+    for (const [uname, rec] of activeHyperbeamSessions.entries()) {
+      if (rec.sessionId === targetId) {
+        activeHyperbeamSessions.delete(uname);
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function sanitizeVmStartUrl(raw: unknown): string | null {
@@ -659,6 +778,81 @@ async function startServer(): Promise<void> {
     },
   );
 
+  app.post(
+    '/api/account/name-color',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const store = readStore();
+      const user = store.users.find((u) => u.username === req.authUsername);
+      if (!user) {
+        res.status(404).json({error: 'Account not found'});
+        return;
+      }
+      const color =
+        typeof req.body?.color === 'string' ? req.body.color.trim() : '';
+      const cost = typeof req.body?.cost === 'number' ? req.body.cost : 0;
+
+      if (color && !isValidHexColor(color)) {
+        res.status(400).json({error: 'Invalid color hex'});
+        return;
+      }
+
+      const isOwner = user.username === 'serpent' || user.username === 'meta';
+      if (cost > 0 && !isOwner) {
+        if ((user.coins || 0) < cost) {
+          res.status(400).json({error: 'Not enough coins'});
+          return;
+        }
+        user.coins = (user.coins || 0) - cost;
+      }
+
+      user.nameColor = color;
+      writeStore(store);
+      const token = signToken(user.username);
+      res.json({ok: true, token, user: toAuthUser(user, store.roles)});
+    },
+  );
+
+  app.post(
+    '/api/account/password',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const currentPassword =
+        typeof req.body?.currentPassword === 'string'
+          ? req.body.currentPassword
+          : '';
+      const newPassword =
+        typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+      if (!currentPassword) {
+        res.status(400).json({error: 'Current password is required'});
+        return;
+      }
+      if (newPassword.length < 6 || newPassword.length > 128) {
+        res
+          .status(400)
+          .json({error: 'New password must be between 6 and 128 characters'});
+        return;
+      }
+
+      const store = readStore();
+      const user = store.users.find((u) => u.username === req.authUsername);
+      if (!user) {
+        res.status(404).json({error: 'Account not found'});
+        return;
+      }
+
+      if (!verifyPassword(currentPassword, user.passwordHash)) {
+        res.status(401).json({error: 'Current password is incorrect'});
+        return;
+      }
+
+      user.passwordHash = hashPassword(newPassword);
+      writeStore(store);
+      res.json({ok: true});
+    },
+  );
+
   /* ----------------------------- Chat Routes --------------------------- */
   app.get('/api/chat/state', requireAuth, (req: AuthedRequest, res: Response) => {
     const channel =
@@ -673,15 +867,17 @@ async function startServer(): Promise<void> {
       .filter((m) => m.channel === channel)
       .map((m) => {
         const author = userMap.get(m.authorUsername);
-        const authorRoles = author
-          ? getUserRoles(author, store.roles)
-          : [];
+        const authorAuth = author
+          ? getEffectiveAuthority(author, store.roles)
+          : {roles: [], maxRank: 0};
         return {
           ...m,
           authorDisplayName: author?.displayName || m.authorUsername,
           authorAvatarUrl: author?.avatarUrl || '',
           authorStreak: author?.streak || 1,
-          authorRoles,
+          authorRoles: authorAuth.roles,
+          authorMaxRank: authorAuth.maxRank,
+          authorNameColor: author?.nameColor || '',
         };
       });
 
@@ -694,12 +890,28 @@ async function startServer(): Promise<void> {
         avatarUrl: u.avatarUrl,
       }));
 
+    const members = store.users
+      .map((u) => {
+        const auth = getEffectiveAuthority(u, store.roles);
+        return {
+          username: u.username,
+          displayName: u.displayName,
+          avatarUrl: u.avatarUrl,
+          streak: u.streak,
+          maxRank: auth.maxRank,
+          roles: auth.roles,
+          nameColor: u.nameColor || '',
+        };
+      })
+      .sort((a, b) => b.maxRank - a.maxRank);
+
     res.json({
       channel,
       messages,
       raidMode: store.raidMode,
       voiceUsers,
       roles: store.roles,
+      members,
     });
   });
 
@@ -787,6 +999,8 @@ async function startServer(): Promise<void> {
           authorAvatarUrl: user.avatarUrl,
           authorStreak: user.streak,
           authorRoles: auth.roles,
+          authorMaxRank: auth.maxRank,
+          authorNameColor: user.nameColor || '',
         },
         coins: user.coins,
       });
@@ -1508,22 +1722,50 @@ async function startServer(): Promise<void> {
   );
 
   /* ------------------------- Hyperbeam Browser VM ---------------------- */
-  app.get('/api/vm/session', requireAuth, (req: AuthedRequest, res: Response) => {
-    const configured = Boolean(getHyperbeamApiKey());
-    const existing = activeHyperbeamSessions.get(req.authUsername!) || null;
-    res.json({
-      configured,
-      session: existing
-        ? {
-            sessionId: existing.sessionId,
-            embedUrl: existing.embedUrl,
-            adminToken: existing.adminToken,
-            startUrl: existing.startUrl,
-            createdAt: existing.createdAt,
-          }
-        : null,
-    });
-  });
+  app.get(
+    '/api/vm/session',
+    requireAuth,
+    async (req: AuthedRequest, res: Response) => {
+      const apiKey = getHyperbeamApiKey();
+      const configured = Boolean(apiKey);
+      let existing = activeHyperbeamSessions.get(req.authUsername!) || null;
+
+      if (existing && apiKey) {
+        const alive = await isHyperbeamSessionAlive(existing.sessionId, apiKey);
+        if (!alive) {
+          activeHyperbeamSessions.delete(req.authUsername!);
+          existing = null;
+        } else {
+          existing.lastActivityAt = Date.now();
+        }
+      }
+
+      res.json({
+        configured,
+        session: existing
+          ? {
+              sessionId: existing.sessionId,
+              embedUrl: existing.embedUrl,
+              adminToken: existing.adminToken,
+              startUrl: existing.startUrl,
+              createdAt: existing.createdAt,
+            }
+          : null,
+      });
+    },
+  );
+
+  app.post(
+    '/api/vm/heartbeat',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const existing = activeHyperbeamSessions.get(req.authUsername!);
+      if (existing) {
+        existing.lastActivityAt = Date.now();
+      }
+      res.json({ok: true});
+    },
+  );
 
   app.post(
     '/api/vm/session',
@@ -1533,15 +1775,16 @@ async function startServer(): Promise<void> {
       if (!apiKey) {
         res.status(503).json({
           configured: false,
-          error:
-            'Add HYPERBEAM_API_KEY in project Secrets to launch a Hyperbeam VM.',
+          error: 'Browser VM service is currently unavailable.',
         });
         return;
       }
 
       const startUrl = sanitizeVmStartUrl(req.body?.startUrl);
       if (!startUrl) {
-        res.status(400).json({error: 'Starting URL must be a valid http or https URL'});
+        res
+          .status(400)
+          .json({error: 'Starting URL must be a valid http or https URL'});
         return;
       }
 
@@ -1550,19 +1793,25 @@ async function startServer(): Promise<void> {
       const forceNew = Boolean(req.body?.forceNew);
 
       const username = req.authUsername!;
-      const existing = activeHyperbeamSessions.get(username);
+      let existing = activeHyperbeamSessions.get(username);
       if (existing && !forceNew) {
-        res.json({
-          configured: true,
-          session: {
-            sessionId: existing.sessionId,
-            embedUrl: existing.embedUrl,
-            adminToken: existing.adminToken,
-            startUrl: existing.startUrl,
-            createdAt: existing.createdAt,
-          },
-        });
-        return;
+        const alive = await isHyperbeamSessionAlive(existing.sessionId, apiKey);
+        if (alive) {
+          existing.lastActivityAt = Date.now();
+          res.json({
+            configured: true,
+            session: {
+              sessionId: existing.sessionId,
+              embedUrl: existing.embedUrl,
+              adminToken: existing.adminToken,
+              startUrl: existing.startUrl,
+              createdAt: existing.createdAt,
+            },
+          });
+          return;
+        }
+        activeHyperbeamSessions.delete(username);
+        existing = undefined;
       }
 
       if (existing && forceNew) {
@@ -1580,7 +1829,7 @@ async function startServer(): Promise<void> {
         }
       }
 
-      try {
+      const createVm = async () => {
         const hbRes = await fetch('https://engine.hyperbeam.com/v0/vm', {
           method: 'POST',
           headers: {
@@ -1600,7 +1849,6 @@ async function startServer(): Promise<void> {
             },
           }),
         });
-
         const hbData = (await hbRes.json().catch(() => ({}))) as {
           session_id?: string;
           embed_url?: string;
@@ -1608,6 +1856,18 @@ async function startServer(): Promise<void> {
           message?: string;
           error?: string;
         };
+        return {hbRes, hbData};
+      };
+
+      try {
+        let {hbRes, hbData} = await createVm();
+
+        if (!hbRes.ok && (hbRes.status === 402 || hbRes.status === 403 || hbRes.status === 429)) {
+          const reclaimed = await reclaimIdleHyperbeamVm(apiKey);
+          if (reclaimed) {
+            ({hbRes, hbData} = await createVm());
+          }
+        }
 
         if (
           !hbRes.ok ||
@@ -1632,6 +1892,7 @@ async function startServer(): Promise<void> {
           adminToken: hbData.admin_token,
           startUrl,
           createdAt: new Date().toISOString(),
+          lastActivityAt: Date.now(),
         };
         activeHyperbeamSessions.set(username, session);
 

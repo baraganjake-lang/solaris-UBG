@@ -3,12 +3,15 @@ import {
   Check,
   EyeOff,
   Globe,
+  KeyRound,
+  LogOut,
   MessageSquare,
   Palette,
   Trash2,
   User,
 } from 'lucide-react';
-import {ChangeEvent, FormEvent, useState} from 'react';
+import {AnimatePresence, motion} from 'motion/react';
+import {ChangeEvent, FormEvent, useEffect, useState} from 'react';
 import {
   AuroraPreset,
   AuthUser,
@@ -26,6 +29,7 @@ interface SettingsViewProps {
   onUpdateSettings: (patch: Partial<SolarisSettings>) => void;
   onProfileUpdated: (newToken: string, updatedUser: AuthUser) => void;
   onResetShortcuts: () => void;
+  onSignOut: () => void;
 }
 
 const AURORA_PRESETS: Array<{
@@ -82,7 +86,7 @@ function Switch({
       aria-checked={checked}
       onClick={onToggle}
       className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-        checked ? 'bg-emerald-500' : 'bg-white/15'
+        checked ? 'bg-white' : 'bg-white/15'
       }`}
     >
       <span
@@ -101,6 +105,7 @@ export function SettingsView({
   onUpdateSettings,
   onProfileUpdated,
   onResetShortcuts,
+  onSignOut,
 }: SettingsViewProps) {
   const [section, setSection] = useState<
     'account' | 'appearance' | 'cloaking' | 'chat' | 'browser'
@@ -113,6 +118,20 @@ export function SettingsView({
   const [saving, setSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
+  const [passwordErr, setPasswordErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDisplayName(authUser.displayName);
+    setUsername(authUser.username);
+    setBio(authUser.bio);
+    setAvatarUrl(authUser.avatarUrl);
+  }, [authUser.displayName, authUser.username, authUser.bio, authUser.avatarUrl]);
 
   const handleAvatarFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -174,6 +193,50 @@ export function SettingsView({
     }
   };
 
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPasswordErr(null);
+    setPasswordMsg(null);
+
+    if (newPassword.length < 6) {
+      setPasswordErr('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordErr('New passwords do not match.');
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const res = await fetch('/api/account/password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not change password');
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordMsg('Password updated.');
+    } catch (err) {
+      setPasswordErr(
+        err instanceof Error ? err.message : 'Could not change password',
+      );
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   const resolvedCloak = resolveCloakValues(
     settings.cloakPreset,
     settings.cloakTitle,
@@ -191,17 +254,22 @@ export function SettingsView({
   return (
     <div className="solaris-scroll h-full w-full overflow-y-auto px-5 pt-16 pb-10 sm:px-10">
       <div className="mx-auto max-w-4xl">
-        <div className="mb-6 border-b border-white/[0.08] pb-4">
-          <h1 className="text-xl font-semibold tracking-tight text-white">
-            Settings
-          </h1>
+        <div className="mb-6 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+          <h1 className="text-xl font-semibold text-white">Settings</h1>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-all duration-150 hover:border-red-400/35 hover:bg-red-500/15 hover:text-red-200 active:scale-[0.98]"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign out</span>
+          </button>
         </div>
 
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
-          {/* Left Category Rail */}
           <nav
             aria-label="Settings sections"
-            className="flex gap-1 overflow-x-auto md:w-48 md:shrink-0 md:flex-col"
+            className="flex gap-1 overflow-x-auto md:w-44 md:shrink-0 md:flex-col"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -211,15 +279,15 @@ export function SettingsView({
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors ${
+                  className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${
                     active
-                      ? 'bg-emerald-500/12 text-emerald-100'
+                      ? 'bg-white/[0.09] text-white'
                       : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 ${
-                      active ? 'text-emerald-400' : 'text-zinc-500'
+                      active ? 'text-white' : 'text-zinc-500'
                     }`}
                   />
                   <span>{item.label}</span>
@@ -228,12 +296,20 @@ export function SettingsView({
             })}
           </nav>
 
-          {/* Right Settings Pane */}
           <div className="min-w-0 flex-1">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={section}
+                initial={{opacity: 0, y: 6}}
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: -4}}
+                transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+              >
             {section === 'account' && (
+              <div className="space-y-4">
               <form
                 onSubmit={handleSaveProfile}
-                className="solaris-panel divide-y divide-white/[0.06] rounded-2xl"
+                className="solaris-panel divide-y divide-white/[0.06] rounded-xl"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 p-5">
                   <div className="flex items-center gap-3.5">
@@ -287,7 +363,7 @@ export function SettingsView({
                       value={avatarUrl.startsWith('data:') ? '' : avatarUrl}
                       onChange={(e) => setAvatarUrl(e.target.value)}
                       placeholder="https://..."
-                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-400/50 focus:outline-none"
+                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
                     />
                   </div>
 
@@ -302,7 +378,7 @@ export function SettingsView({
                         maxLength={40}
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
-                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-emerald-400/50 focus:outline-none"
+                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-white/35 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -315,7 +391,7 @@ export function SettingsView({
                         maxLength={24}
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-emerald-400/50 focus:outline-none"
+                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-white/35 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -330,7 +406,7 @@ export function SettingsView({
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Write a short bio..."
-                      className="w-full resize-none rounded-lg border border-white/[0.09] bg-black/45 p-3 text-sm text-white placeholder:text-zinc-600 focus:border-emerald-400/50 focus:outline-none"
+                      className="w-full resize-none rounded-lg border border-white/[0.09] bg-black/45 p-3 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
                     />
                   </div>
 
@@ -340,7 +416,7 @@ export function SettingsView({
                     </div>
                   )}
                   {profileMsg && (
-                    <div className="flex items-center gap-1.5 text-xs text-emerald-300">
+                    <div className="flex items-center gap-1.5 text-xs text-zinc-200">
                       <Check className="h-3.5 w-3.5" />
                       <span>{profileMsg}</span>
                     </div>
@@ -350,17 +426,116 @@ export function SettingsView({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-black hover:bg-emerald-400 disabled:opacity-60"
+                      className="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-black transition-all duration-150 hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-60"
                     >
                       {saving ? 'Saving...' : 'Save profile'}
                     </button>
                   </div>
                 </div>
               </form>
+
+              <form
+                onSubmit={handleChangePassword}
+                className="solaris-panel space-y-4 rounded-xl p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-zinc-400" />
+                  <h2 className="text-sm font-semibold text-white">
+                    Change Password
+                  </h2>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs text-zinc-400">
+                    Current Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter current password"
+                    className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs text-zinc-400">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      maxLength={128}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="At least 6 characters"
+                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs text-zinc-400">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      maxLength={128}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Repeat new password"
+                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {passwordErr && (
+                  <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                    {passwordErr}
+                  </div>
+                )}
+                {passwordMsg && (
+                  <div className="flex items-center gap-1.5 text-xs text-zinc-200">
+                    <Check className="h-3.5 w-3.5" />
+                    <span>{passwordMsg}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingPassword}
+                    className="rounded-lg border border-white/[0.12] bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white transition-all duration-150 hover:bg-white hover:text-black active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {savingPassword ? 'Updating...' : 'Update password'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="solaris-panel flex items-center justify-between gap-4 rounded-xl p-5">
+                <div>
+                  <div className="text-sm font-medium text-white">Session</div>
+                  <div className="text-xs text-zinc-500">
+                    Signed in as @{authUser.username}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-200 transition-all duration-150 hover:bg-red-500/20 active:scale-[0.98]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Log out</span>
+                </button>
+              </div>
+              </div>
             )}
 
             {section === 'appearance' && (
-              <div className="solaris-panel divide-y divide-white/[0.06] rounded-2xl">
+              <div className="solaris-panel divide-y divide-white/[0.06] rounded-xl">
                 <div className="p-5">
                   <div className="mb-3 text-xs font-medium text-zinc-400">
                     Theme
@@ -373,14 +548,14 @@ export function SettingsView({
                           key={p.id}
                           type="button"
                           onClick={() => onUpdateSettings({auroraPreset: p.id})}
-                          className={`rounded-xl border p-2.5 text-left transition-colors ${
+                          className={`rounded-lg border p-2.5 text-left transition-colors ${
                             active
-                              ? 'border-emerald-500/50 bg-emerald-500/10'
+                              ? 'border-white/35 bg-white/[0.08]'
                               : 'border-white/[0.08] bg-black/40 hover:bg-white/[0.04]'
                           }`}
                         >
                           <div
-                            className={`mb-2 h-6 w-full rounded-lg bg-gradient-to-r ${p.swatch}`}
+                            className={`mb-2 h-6 w-full rounded bg-gradient-to-r ${p.swatch}`}
                           />
                           <div className="text-xs font-medium text-white">
                             {p.name}
@@ -445,7 +620,7 @@ export function SettingsView({
                       onChange={(e) =>
                         onUpdateSettings({subtitleText: e.target.value})
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-emerald-400/50 focus:outline-none"
+                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-white/35 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -458,7 +633,7 @@ export function SettingsView({
                       onChange={(e) =>
                         onUpdateSettings({badgeText: e.target.value})
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-emerald-400/50 focus:outline-none"
+                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-white/35 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -483,7 +658,7 @@ export function SettingsView({
             )}
 
             {section === 'cloaking' && (
-              <div className="solaris-panel divide-y divide-white/[0.06] rounded-2xl">
+              <div className="solaris-panel divide-y divide-white/[0.06] rounded-xl">
                 <div className="space-y-4 p-5">
                   <div className="flex items-center justify-between">
                     <div>
@@ -522,7 +697,7 @@ export function SettingsView({
                           }
                           className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                             active
-                              ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-100'
+                              ? 'border-white/35 bg-white/[0.1] text-white'
                               : 'border-white/[0.08] bg-black/40 text-zinc-300 hover:bg-white/[0.06]'
                           }`}
                         >
@@ -540,7 +715,7 @@ export function SettingsView({
                       onClick={() => onUpdateSettings({cloakPreset: 'custom'})}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                         settings.cloakPreset === 'custom'
-                          ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-100'
+                          ? 'border-white/35 bg-white/[0.1] text-white'
                           : 'border-white/[0.08] bg-black/40 text-zinc-300 hover:bg-white/[0.06]'
                       }`}
                     >
@@ -567,7 +742,7 @@ export function SettingsView({
                           })
                         }
                         placeholder="Custom tab title"
-                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white focus:border-emerald-400/50 focus:outline-none"
+                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white focus:border-white/35 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -590,7 +765,7 @@ export function SettingsView({
                           })
                         }
                         placeholder="https://example.com/favicon.ico"
-                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-400/50 focus:outline-none"
+                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -618,7 +793,7 @@ export function SettingsView({
                             panicKey: e.target.value as PanicKeyOption,
                           })
                         }
-                        className="w-full rounded-lg border border-white/[0.09] bg-black/60 px-3 py-2 text-xs text-white focus:border-emerald-400/50 focus:outline-none"
+                        className="w-full rounded-lg border border-white/[0.09] bg-black/60 px-3 py-2 text-xs text-white focus:border-white/35 focus:outline-none"
                       >
                         {PANIC_KEY_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -638,7 +813,7 @@ export function SettingsView({
                           onUpdateSettings({panicUrl: e.target.value})
                         }
                         placeholder="https://classroom.google.com"
-                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white focus:border-emerald-400/50 focus:outline-none"
+                        className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-xs text-white focus:border-white/35 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -647,7 +822,7 @@ export function SettingsView({
             )}
 
             {section === 'chat' && (
-              <div className="solaris-panel divide-y divide-white/[0.06] rounded-2xl">
+              <div className="solaris-panel divide-y divide-white/[0.06] rounded-xl">
                 {[
                   {
                     key: 'compactChat' as const,
@@ -687,7 +862,7 @@ export function SettingsView({
             )}
 
             {section === 'browser' && (
-              <div className="solaris-panel divide-y divide-white/[0.06] rounded-2xl">
+              <div className="solaris-panel divide-y divide-white/[0.06] rounded-xl">
                 <div className="p-5">
                   <label className="mb-2.5 block text-xs font-medium text-zinc-400">
                     Search Engine
@@ -700,7 +875,7 @@ export function SettingsView({
                         onClick={() => onUpdateSettings({searchEngine: eng})}
                         className={`rounded-lg border px-4 py-1.5 text-xs font-semibold capitalize transition-colors ${
                           settings.searchEngine === eng
-                            ? 'border-emerald-500/45 bg-emerald-500 text-black'
+                            ? 'border-white bg-white text-black'
                             : 'border-white/[0.08] bg-black/40 text-zinc-300 hover:bg-white/[0.07]'
                         }`}
                       >
@@ -728,6 +903,8 @@ export function SettingsView({
                 </div>
               </div>
             )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>

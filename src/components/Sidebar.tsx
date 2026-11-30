@@ -1,9 +1,9 @@
 import {
-  Asterisk,
   ChevronLeft,
   ChevronRight,
   Gamepad2,
   Globe,
+  Home,
   Link2,
   MessageSquare,
   Monitor,
@@ -14,7 +14,6 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import {useState} from 'react';
 import {AppRoute, TabItem} from '../types';
 
 interface SidebarProps {
@@ -38,61 +37,24 @@ interface SidebarProps {
 interface NavItem {
   route: AppRoute;
   label: string;
-  tip: string;
   icon: typeof Gamepad2;
   adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    route: 'games',
-    label: 'Games',
-    tip: 'Games — Play Snake & Memory',
-    icon: Gamepad2,
-  },
-  {
-    route: 'chat',
-    label: 'Chat',
-    tip: 'Chat — Channels & voice',
-    icon: MessageSquare,
-  },
-  {
-    route: 'vm',
-    label: 'VM',
-    tip: 'VM — Cloud browser session',
-    icon: Monitor,
-  },
-  {
-    route: 'linkgen',
-    label: 'Linkgen',
-    tip: 'Linkgen — Save & manage links',
-    icon: Link2,
-  },
-  {
-    route: 'shop',
-    label: 'Shop',
-    tip: 'Shop — Background themes',
-    icon: Store,
-  },
-  {
-    route: 'admin',
-    label: 'Admin',
-    tip: 'Admin — Roles, reports & moderation',
-    icon: Shield,
-    adminOnly: true,
-  },
-  {
-    route: 'settings',
-    label: 'Settings',
-    tip: 'Settings — Profile, theme & cloaking',
-    icon: Settings,
-  },
+  {route: 'games', label: 'Games', icon: Gamepad2},
+  {route: 'chat', label: 'Chat', icon: MessageSquare},
+  {route: 'vm', label: 'VM', icon: Monitor},
+  {route: 'linkgen', label: 'Linkgen', icon: Link2},
+  {route: 'shop', label: 'Shop', icon: Store},
+  {route: 'admin', label: 'Admin', icon: Shield, adminOnly: true},
+  {route: 'settings', label: 'Settings', icon: Settings},
 ];
 
 function getTabIcon(route: AppRoute) {
   switch (route) {
     case 'home':
-      return Asterisk;
+      return Home;
     case 'games':
       return Gamepad2;
     case 'chat':
@@ -130,132 +92,116 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const [tooltip, setTooltip] = useState<{text: string; top: number} | null>(
-    null,
-  );
-
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
 
-  const showTip = (el: HTMLElement, text: string) => {
-    const rect = el.getBoundingClientRect();
-    setTooltip({text, top: rect.top + rect.height / 2});
-  };
+  const sidebarBody = (
+    <aside className="flex h-full w-[228px] shrink-0 flex-col border-r border-white/[0.08] bg-[#070908]/95 px-2.5 py-3 select-none">
+      {/* Browser navigation row + New tab */}
+      <div className="mb-2 flex items-center justify-between gap-1 px-0.5">
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            disabled={!canGoBack}
+            title="Back"
+            aria-label="Back"
+            onClick={onBack}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            disabled={!canGoForward}
+            title="Forward"
+            aria-label="Forward"
+            onClick={onForward}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="Refresh"
+            aria-label="Refresh"
+            onClick={onRefresh}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </button>
+        </div>
 
-  const hideTip = () => setTooltip(null);
-
-  const railContent = (
-    <aside className="relative flex h-full w-[56px] shrink-0 flex-col items-center border-r border-white/[0.08] bg-[#050806]/95 py-3 backdrop-blur-xl select-none">
-      {/* Top history controls */}
-      <div className="flex flex-col items-center gap-1">
         <button
           type="button"
-          disabled={!canGoBack}
-          aria-label="Go back"
-          onClick={onBack}
-          onMouseEnter={(e) => showTip(e.currentTarget, 'Go back')}
-          onMouseLeave={hideTip}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          disabled={!canGoForward}
-          aria-label="Go forward"
-          onClick={onForward}
-          onMouseEnter={(e) => showTip(e.currentTarget, 'Go forward')}
-          onMouseLeave={hideTip}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          aria-label="Refresh view"
-          onClick={onRefresh}
-          onMouseEnter={(e) => showTip(e.currentTarget, 'Refresh current tab')}
-          onMouseLeave={hideTip}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
-        >
-          <RotateCw className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      <div className="my-2.5 h-px w-7 bg-white/[0.1]" />
-
-      {/* New tab + open tabs */}
-      <div className="flex w-full flex-col items-center gap-1.5">
-        <button
-          type="button"
-          aria-label="New tab"
           onClick={() => {
             onNewTab();
             onCloseMobile();
           }}
-          onMouseEnter={(e) => showTip(e.currentTarget, 'New tab')}
-          onMouseLeave={hideTip}
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.04] px-2.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
+          <span>New tab</span>
         </button>
-
-        <div className="solaris-scroll flex max-h-[240px] w-full flex-col items-center gap-1.5 overflow-y-auto px-1.5 py-0.5">
-          {tabs.map((tab) => {
-            const isActive = tab.id === activeTabId;
-            const TabIcon = getTabIcon(tab.route);
-            return (
-              <div
-                key={tab.id}
-                className="group relative flex items-center justify-center"
-              >
-                <button
-                  type="button"
-                  aria-label={`Tab: ${tab.title}`}
-                  onClick={() => {
-                    onSelectTab(tab.id);
-                    onCloseMobile();
-                  }}
-                  onMouseEnter={(e) =>
-                    showTip(e.currentTarget, `Tab: ${tab.title}`)
-                  }
-                  onMouseLeave={hideTip}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
-                    isActive
-                      ? 'border-emerald-500/30 bg-[#122019] text-emerald-100'
-                      : 'border-transparent text-zinc-400 hover:border-white/[0.08] hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                >
-                  <TabIcon className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Close ${tab.title} tab`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    hideTip();
-                    onCloseTab(tab.id);
-                  }}
-                  className="absolute -top-1 -right-1 hidden h-4 w-4 items-center justify-center rounded-full border border-white/15 bg-[#0b110e] text-zinc-300 shadow-sm group-hover:flex hover:bg-white hover:text-black"
-                >
-                  <X className="h-2.5 w-2.5" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
       </div>
 
-      <div className="flex-1" />
+      {/* Open Tabs */}
+      <div className="solaris-scroll flex-1 space-y-0.5 overflow-y-auto py-1">
+        {tabs.map((tab) => {
+          const isActive = tab.id === activeTabId;
+          const TabIcon = getTabIcon(tab.route);
+          return (
+            <div
+              key={tab.id}
+              onClick={() => {
+                onSelectTab(tab.id);
+                onCloseMobile();
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectTab(tab.id);
+                  onCloseMobile();
+                }
+              }}
+              className={`group flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
+                isActive
+                  ? 'bg-white/[0.11] font-medium text-white'
+                  : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <TabIcon
+                  className={`h-4 w-4 shrink-0 ${
+                    isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-300'
+                  }`}
+                />
+                <span className="truncate">{tab.title}</span>
+              </div>
+              <button
+                type="button"
+                aria-label={`Close ${tab.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCloseTab(tab.id);
+                }}
+                className={`rounded p-0.5 transition-opacity hover:bg-white/[0.12] hover:text-white ${
+                  isActive
+                    ? 'text-zinc-300 opacity-80 hover:opacity-100'
+                    : 'text-zinc-500 opacity-0 group-hover:opacity-100'
+                }`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
 
-      <div className="my-2.5 h-px w-7 bg-white/[0.1]" />
+      <div className="my-2 border-t border-white/[0.07]" />
 
-      {/* Bottom feature icons */}
-      <nav
-        aria-label="Solaris Navigation"
-        className="flex flex-col items-center gap-1"
-      >
+      {/* Bottom Workspace Links */}
+      <nav aria-label="Navigation" className="space-y-0.5">
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isCurrent = activeRoute === item.route;
@@ -263,20 +209,22 @@ export function Sidebar({
             <button
               key={item.route}
               type="button"
-              aria-label={item.label}
               onClick={() => {
                 onNavigate(item.route, item.label);
                 onCloseMobile();
               }}
-              onMouseEnter={(e) => showTip(e.currentTarget, item.tip)}
-              onMouseLeave={hideTip}
-              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
                 isCurrent
-                  ? 'border-emerald-500/25 bg-[#112119] text-emerald-200'
-                  : 'border-transparent text-zinc-400 hover:bg-white/[0.07] hover:text-white'
+                  ? 'bg-white/[0.09] font-medium text-white'
+                  : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
               }`}
             >
-              <Icon className="h-[17px] w-[17px]" />
+              <Icon
+                className={`h-4 w-4 shrink-0 ${
+                  isCurrent ? 'text-white' : 'text-zinc-500'
+                }`}
+              />
+              <span>{item.label}</span>
             </button>
           );
         })}
@@ -286,24 +234,15 @@ export function Sidebar({
 
   return (
     <>
-      <div className="hidden h-full md:block">{railContent}</div>
+      <div className="hidden h-full md:block">{sidebarBody}</div>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/75"
             onClick={onCloseMobile}
           />
-          <div className="relative z-10 h-full">{railContent}</div>
-        </div>
-      )}
-
-      {tooltip && (
-        <div
-          style={{top: tooltip.top}}
-          className="pointer-events-none fixed left-[64px] z-50 hidden -translate-y-1/2 items-center rounded-lg border border-white/[0.1] bg-[#0a0f0c]/95 px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap text-zinc-100 shadow-lg backdrop-blur-md md:flex"
-        >
-          {tooltip.text}
+          <div className="relative z-10 h-full">{sidebarBody}</div>
         </div>
       )}
     </>

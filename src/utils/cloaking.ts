@@ -1,7 +1,6 @@
 import {CloakPreset} from '../types';
 
-export const SOLARIS_FAVICON_URL =
-  '/assets/aistudio/image_af2c75f8-removebg-preview_af27ef64.png';
+export const SOLARIS_FAVICON_URL = '/favicon.ico';
 
 function svgDataUri(svg: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;

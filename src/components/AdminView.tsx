@@ -109,7 +109,7 @@ export function AdminView({
     return (
       <div className="solaris-scroll h-full w-full overflow-y-auto px-5 pt-16 pb-10 sm:px-10">
         <div className="mx-auto max-w-xl">
-          <div className="solaris-panel flex flex-col items-center justify-center rounded-2xl p-10 text-center">
+          <div className="solaris-panel flex flex-col items-center justify-center rounded-xl p-10 text-center">
             <Lock className="mb-3 h-6 w-6 text-zinc-400" />
             <h2 className="text-lg font-semibold text-white">Restricted</h2>
             <p className="mt-1.5 text-sm text-zinc-400">
@@ -240,19 +240,18 @@ export function AdminView({
   return (
     <div className="solaris-scroll h-full w-full overflow-y-auto px-5 pt-16 pb-10 sm:px-10">
       <div className="mx-auto max-w-4xl space-y-6">
-        {/* Clean flat header */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
-            <h1 className="text-2xl font-semibold text-white">Admin</h1>
+            <h1 className="text-xl font-semibold text-white">Admin</h1>
             <p className="mt-0.5 text-xs text-zinc-400">
-              Signed in as @{authUser.username} · Rank {authUser.maxRank}
+              @{authUser.username} · Rank {authUser.maxRank}
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleToggleRaidMode}
-            className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
+            className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
               raidMode
                 ? 'border-red-400/50 bg-red-500/20 text-red-100'
                 : 'border-white/[0.12] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-white'
@@ -262,7 +261,6 @@ export function AdminView({
           </button>
         </div>
 
-        {/* Simple clean tabs */}
         <div className="flex items-center gap-6 border-b border-white/[0.07] text-sm">
           {(
             [
@@ -288,22 +286,21 @@ export function AdminView({
         </div>
 
         {error && (
-          <div className="rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+          <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
             {error}
           </div>
         )}
         {notice && (
-          <div className="rounded-2xl border border-white/[0.12] bg-white/[0.05] px-4 py-2.5 text-xs text-zinc-200">
+          <div className="rounded-lg border border-white/[0.12] bg-white/[0.05] px-4 py-2.5 text-xs text-zinc-200">
             {notice}
           </div>
         )}
 
-        {/* Roles */}
         {section === 'roles' && (
           <div className="grid gap-5 lg:grid-cols-5">
             <form
               onSubmit={handleSaveRole}
-              className="solaris-panel space-y-4 rounded-2xl p-5 lg:col-span-2"
+              className="solaris-panel space-y-4 rounded-xl p-5 lg:col-span-2"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-white">
@@ -322,7 +319,7 @@ export function AdminView({
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
-                  <label className="mb-1 block pl-1 text-xs text-zinc-400">
+                  <label className="mb-1 block text-xs text-zinc-400">
                     Name
                   </label>
                   <input
@@ -332,11 +329,11 @@ export function AdminView({
                     value={roleName}
                     onChange={(e) => setRoleName(e.target.value)}
                     placeholder="Moderator"
-                    className="w-full rounded-full border border-white/[0.1] bg-black/40 px-3.5 py-2 text-xs text-white focus:border-white/40 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.1] bg-black/45 px-3 py-2 text-xs text-white focus:border-white/40 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block pl-1 text-xs text-zinc-400">
+                  <label className="mb-1 block text-xs text-zinc-400">
                     Rank
                   </label>
                   <input
@@ -346,13 +343,13 @@ export function AdminView({
                     max={Math.max(1, authUser.maxRank - 1)}
                     value={roleRank}
                     onChange={(e) => setRoleRank(Number(e.target.value))}
-                    className="w-full rounded-full border border-white/[0.1] bg-black/40 px-3.5 py-2 text-xs text-white focus:border-white/40 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.1] bg-black/45 px-3 py-2 text-xs text-white focus:border-white/40 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="flex items-center justify-between rounded-full border border-white/[0.08] bg-black/35 px-3.5 py-1.5 text-xs text-zinc-300">
+                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-black/40 px-3 py-1.5 text-xs text-zinc-300">
                   <span>Color 1</span>
                   <input
                     type="color"
@@ -361,7 +358,7 @@ export function AdminView({
                     className="h-5 w-6 cursor-pointer border-0 bg-transparent"
                   />
                 </label>
-                <label className="flex items-center justify-between rounded-full border border-white/[0.08] bg-black/35 px-3.5 py-1.5 text-xs text-zinc-300">
+                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-black/40 px-3 py-1.5 text-xs text-zinc-300">
                   <span>Color 2</span>
                   <input
                     type="color"
@@ -372,23 +369,23 @@ export function AdminView({
                 </label>
               </div>
 
-              <div className="flex items-center justify-between px-1 text-xs text-zinc-400">
-                <span>Badge</span>
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Preview</span>
                 <span
-                  className="rounded-full px-3 py-0.5 text-[11px] font-semibold text-black"
+                  className="rounded px-2.5 py-0.5 text-[11px] font-semibold text-black"
                   style={{
                     background: `linear-gradient(135deg, ${color1}, ${color2})`,
                   }}
                 >
-                  {roleName.trim() || 'Preview'}
+                  {roleName.trim() || 'Role'}
                 </span>
               </div>
 
-              <div className="space-y-1.5 border-t border-white/[0.07] pt-3">
+              <div className="space-y-1 border-t border-white/[0.07] pt-3">
                 {PERMISSION_META.map((perm) => (
                   <label
                     key={perm.key}
-                    className="flex cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.04]"
+                    className="flex cursor-pointer items-center justify-between rounded-md px-2 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.04]"
                   >
                     <span>{perm.label}</span>
                     <input
@@ -409,14 +406,14 @@ export function AdminView({
               <button
                 type="submit"
                 disabled={!canCreateOrEdit}
-                className="flex w-full items-center justify-center gap-1.5 rounded-full bg-white py-2.5 text-xs font-semibold text-black hover:bg-zinc-200 disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-white py-2.5 text-xs font-semibold text-black hover:bg-zinc-200 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{editingRoleId ? 'Save role' : 'Create role'}</span>
               </button>
             </form>
 
-            <div className="solaris-panel divide-y divide-white/[0.07] rounded-2xl lg:col-span-3">
+            <div className="solaris-panel divide-y divide-white/[0.07] rounded-xl lg:col-span-3">
               {roles.length === 0 ? (
                 <div className="p-8 text-center text-xs text-zinc-500">
                   No roles yet.
@@ -435,7 +432,7 @@ export function AdminView({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           <span
-                            className="rounded-full px-3 py-0.5 text-xs font-semibold text-black"
+                            className="rounded px-2.5 py-0.5 text-xs font-semibold text-black"
                             style={{
                               background: `linear-gradient(135deg, ${role.color1}, ${role.color2})`,
                             }}
@@ -453,7 +450,7 @@ export function AdminView({
                               type="button"
                               onClick={() => startEditRole(role)}
                               aria-label={`Edit ${role.name}`}
-                              className="rounded-full p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+                              className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
@@ -461,7 +458,7 @@ export function AdminView({
                               type="button"
                               onClick={() => handleDeleteRole(role)}
                               aria-label={`Delete ${role.name}`}
-                              className="rounded-full p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
+                              className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -482,9 +479,8 @@ export function AdminView({
           </div>
         )}
 
-        {/* Members */}
         {section === 'members' && (
-          <div className="solaris-panel divide-y divide-white/[0.07] rounded-2xl">
+          <div className="solaris-panel divide-y divide-white/[0.07] rounded-xl">
             {accounts.map((acc) => (
               <div
                 key={acc.username}
@@ -508,7 +504,7 @@ export function AdminView({
                       {acc.roles.map((r) => (
                         <span
                           key={r.id}
-                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-black"
+                          className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-black"
                           style={{
                             background: `linear-gradient(135deg, ${r.color1}, ${r.color2})`,
                           }}
@@ -528,7 +524,7 @@ export function AdminView({
                 <button
                   type="button"
                   onClick={() => setInspectUsername(acc.username)}
-                  className="rounded-full border border-white/[0.12] px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white hover:text-black"
+                  className="rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white hover:text-black"
                 >
                   Manage
                 </button>
@@ -537,9 +533,8 @@ export function AdminView({
           </div>
         )}
 
-        {/* Reports */}
         {section === 'reports' && (
-          <div className="solaris-panel divide-y divide-white/[0.07] rounded-2xl">
+          <div className="solaris-panel divide-y divide-white/[0.07] rounded-xl">
             {reports.length === 0 ? (
               <div className="p-8 text-center text-xs text-zinc-500">
                 No reports yet.
@@ -564,7 +559,7 @@ export function AdminView({
                   </div>
 
                   {rep.messageContent && (
-                    <div className="rounded-xl border border-white/[0.07] bg-black/40 px-3 py-2 text-xs text-zinc-400">
+                    <div className="rounded-lg border border-white/[0.07] bg-black/40 px-3 py-2 text-xs text-zinc-400">
                       &ldquo;{rep.messageContent}&rdquo;
                     </div>
                   )}
@@ -575,7 +570,7 @@ export function AdminView({
                     <button
                       type="button"
                       onClick={() => setInspectUsername(rep.targetUsername)}
-                      className="rounded-full border border-white/[0.12] px-3.5 py-1 text-xs text-zinc-200 hover:bg-white/[0.08]"
+                      className="rounded-lg border border-white/[0.12] px-3 py-1 text-xs text-zinc-200 hover:bg-white/[0.08]"
                     >
                       Open user
                     </button>
@@ -584,14 +579,14 @@ export function AdminView({
                         <button
                           type="button"
                           onClick={() => handleReportStatus(rep.id, 'resolved')}
-                          className="rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-black hover:bg-zinc-200"
+                          className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-black hover:bg-zinc-200"
                         >
                           Resolve
                         </button>
                         <button
                           type="button"
                           onClick={() => handleReportStatus(rep.id, 'dismissed')}
-                          className="rounded-full border border-white/[0.1] px-3.5 py-1 text-xs text-zinc-400 hover:text-white"
+                          className="rounded-lg border border-white/[0.1] px-3 py-1 text-xs text-zinc-400 hover:text-white"
                         >
                           Dismiss
                         </button>
@@ -604,15 +599,14 @@ export function AdminView({
           </div>
         )}
 
-        {/* Workspace */}
         {section === 'workspace' && (
-          <div className="solaris-panel space-y-4 rounded-2xl p-5">
-            <div className="flex items-center gap-6 text-xs text-zinc-400">
+          <div className="solaris-panel space-y-4 rounded-xl p-5">
+            <div className="flex items-center gap-4 text-xs text-zinc-400">
               <span>{tabCount} open tabs</span>
               <span>·</span>
               <span>{shortcutCount} saved shortcuts</span>
             </div>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -621,7 +615,7 @@ export function AdminView({
                     `Shortcuts reset (${DEFAULT_SHORTCUTS.length} item).`,
                   );
                 }}
-                className="rounded-full border border-white/[0.12] px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.08]"
+                className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs text-zinc-200 hover:bg-white/[0.08]"
               >
                 Reset shortcuts
               </button>
@@ -631,7 +625,7 @@ export function AdminView({
                   onResetSettings();
                   setNotice('Settings restored.');
                 }}
-                className="rounded-full border border-white/[0.12] px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.08]"
+                className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs text-zinc-200 hover:bg-white/[0.08]"
               >
                 Restore defaults
               </button>

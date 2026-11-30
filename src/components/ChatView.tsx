@@ -21,7 +21,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import {AnimatePresence, motion} from 'motion/react';
+import {AnimatePresence} from 'motion/react';
 import {FormEvent, useCallback, useEffect, useRef, useState} from 'react';
 import {
   AuthUser,
@@ -77,6 +77,16 @@ function getAuthorAccentColor(username: string): string {
   return AUTHOR_PALETTE[hash % AUTHOR_PALETTE.length];
 }
 
+interface MemberItem {
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  streak: number;
+  maxRank: number;
+  roles: RoleItem[];
+  nameColor: string;
+}
+
 export function ChatView({
   authUser,
   authToken,
@@ -87,6 +97,7 @@ export function ChatView({
   const [channel, setChannel] = useState('general');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [allRoles, setAllRoles] = useState<RoleItem[]>([]);
+  const [members, setMembers] = useState<MemberItem[]>([]);
   const [raidMode, setRaidMode] = useState(false);
   const [voiceUsers, setVoiceUsers] = useState<
     Array<{username: string; displayName: string; avatarUrl: string}>
@@ -117,6 +128,7 @@ export function ChatView({
       setRaidMode(Boolean(data.raidMode));
       setVoiceUsers(data.voiceUsers || []);
       setAllRoles(data.roles || []);
+      setMembers(data.members || []);
     } catch {
       // ignore transient poll errors
     }
@@ -235,7 +247,7 @@ export function ChatView({
             key={i}
             type="button"
             onClick={() => setProfileTarget({username: mentionedName})}
-            className="mx-0.5 inline-block rounded-md bg-emerald-500/18 px-1.5 py-0.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/28"
+            className="mx-0.5 inline-block rounded bg-[#3b82f6]/25 px-1.5 py-0.5 text-xs font-semibold text-[#93c5fd] hover:bg-[#3b82f6]/35"
           >
             {part}
           </button>
@@ -248,20 +260,20 @@ export function ChatView({
   return (
     <div className="flex h-full w-full overflow-hidden pt-14 md:pt-0">
       {/* Left Channel Rail */}
-      <aside className="flex h-full w-[224px] shrink-0 flex-col border-r border-white/[0.07] bg-[#060907]/90 backdrop-blur-xl select-none">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3.5">
+      <aside className="flex h-full w-[210px] shrink-0 flex-col border-r border-white/[0.07] bg-[#070908]/95 select-none">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
           <span className="text-sm font-semibold text-white">Chat</span>
           {raidMode && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-semibold text-red-300">
+            <span className="inline-flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">
               <ShieldAlert className="h-3 w-3" />
               Raid
             </span>
           )}
         </div>
 
-        <div className="solaris-scroll flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
+        <div className="solaris-scroll flex-1 space-y-5 overflow-y-auto px-2 py-3">
           <div>
-            <div className="mb-1.5 px-2 text-[10.5px] font-semibold tracking-[0.08em] text-zinc-500">
+            <div className="mb-1.5 px-2 text-[10.5px] font-semibold tracking-[0.06em] text-zinc-500">
               INFO
             </div>
             <div className="space-y-0.5">
@@ -273,15 +285,15 @@ export function ChatView({
                     key={ch.id}
                     type="button"
                     onClick={() => setChannel(ch.id)}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] transition-colors ${
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors ${
                       active
-                        ? 'bg-emerald-500/12 font-semibold text-emerald-100'
-                        : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                        ? 'bg-white/[0.09] font-medium text-white'
+                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
                     }`}
                   >
                     <Icon
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        active ? 'text-emerald-400' : 'text-zinc-500'
+                        active ? 'text-white' : 'text-zinc-500'
                       }`}
                     />
                     <span className="truncate">{ch.label}</span>
@@ -292,7 +304,7 @@ export function ChatView({
           </div>
 
           <div>
-            <div className="mb-1.5 px-2 text-[10.5px] font-semibold tracking-[0.08em] text-zinc-500">
+            <div className="mb-1.5 px-2 text-[10.5px] font-semibold tracking-[0.06em] text-zinc-500">
               PUBLIC
             </div>
             <div className="space-y-0.5">
@@ -304,15 +316,15 @@ export function ChatView({
                     key={ch.id}
                     type="button"
                     onClick={() => setChannel(ch.id)}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] transition-colors ${
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors ${
                       active
-                        ? 'bg-emerald-500/12 font-semibold text-emerald-100'
-                        : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                        ? 'bg-white/[0.09] font-medium text-white'
+                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
                     }`}
                   >
                     <Icon
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        active ? 'text-emerald-400' : 'text-zinc-400'
+                        active ? 'text-white' : 'text-zinc-400'
                       }`}
                     />
                     <span className="truncate">{ch.label}</span>
@@ -323,18 +335,18 @@ export function ChatView({
               <button
                 type="button"
                 onClick={handleToggleVoice}
-                className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-[13px] transition-colors ${
+                className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[13px] transition-colors ${
                   voiceUsers.some((v) => v.username === authUser.username)
-                    ? 'bg-emerald-500/15 font-semibold text-emerald-100'
-                    : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                    ? 'bg-white/[0.11] font-medium text-white'
+                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
+                <span className="flex items-center gap-2">
+                  <Volume2 className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                   <span>voice-chat</span>
                 </span>
                 {voiceUsers.length > 0 && (
-                  <span className="font-mono-tabular text-[11px] text-emerald-300">
+                  <span className="font-mono-tabular text-[11px] text-zinc-300">
                     {voiceUsers.length}
                   </span>
                 )}
@@ -347,7 +359,7 @@ export function ChatView({
                       key={vu.username}
                       type="button"
                       onClick={() => setProfileTarget({username: vu.username})}
-                      className="flex w-full items-center gap-2 rounded-lg py-0.5 text-left text-xs text-zinc-300 hover:text-white"
+                      className="flex w-full items-center gap-2 rounded py-0.5 text-left text-xs text-zinc-300 hover:text-white"
                     >
                       <UserAvatar
                         username={vu.username}
@@ -364,7 +376,7 @@ export function ChatView({
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/[0.07] bg-black/45 px-3 py-2.5">
+        <div className="flex items-center justify-between border-t border-white/[0.07] bg-black/40 px-3 py-2.5">
           <button
             type="button"
             onClick={() => setProfileTarget({username: authUser.username})}
@@ -378,17 +390,17 @@ export function ChatView({
               showOnlineDot
             />
             <div className="min-w-0">
-              <div className="truncate text-xs font-semibold text-white">
+              <div className="truncate text-xs font-medium text-white">
                 {authUser.username}
               </div>
-              <div className="text-[10.5px] text-emerald-400">Online</div>
+              <div className="text-[10.5px] text-zinc-400">Online</div>
             </div>
           </button>
           <button
             type="button"
             onClick={onOpenSettings}
             aria-label="Open settings"
-            className="rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
+            className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
           >
             <SettingsIcon className="h-4 w-4" />
           </button>
@@ -396,10 +408,10 @@ export function ChatView({
       </aside>
 
       {/* Main Chat Feed */}
-      <div className="flex flex-1 flex-col overflow-hidden bg-black/25 backdrop-blur-md">
-        <header className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3 pr-52">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <activeChannelMeta.icon className="h-4 w-4 shrink-0 text-emerald-400/80" />
+      <div className="flex flex-1 flex-col overflow-hidden bg-[#090b0a]/90">
+        <header className="flex items-center justify-between border-b border-white/[0.07] px-5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <activeChannelMeta.icon className="h-4 w-4 shrink-0 text-zinc-400" />
             <span className="text-sm font-semibold text-white">
               {activeChannelMeta.label}
             </span>
@@ -408,23 +420,23 @@ export function ChatView({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {showSearch && (
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search messages..."
-                className="w-40 rounded-full border border-white/[0.1] bg-white/[0.05] px-3 py-1 text-xs text-white focus:border-emerald-400/45 focus:outline-none"
+                placeholder="Search..."
+                className="w-40 rounded-md border border-white/[0.1] bg-black/50 px-2.5 py-1 text-xs text-white focus:border-white/30 focus:outline-none"
               />
             )}
             <button
               type="button"
               onClick={() => setShowSearch((s) => !s)}
               aria-label="Search messages"
-              className={`rounded-full p-2 transition-colors ${
+              className={`rounded-md p-1.5 transition-colors ${
                 showSearch
-                  ? 'bg-emerald-500/20 text-emerald-200'
+                  ? 'bg-white/15 text-white'
                   : 'text-zinc-400 hover:bg-white/[0.07] hover:text-white'
               }`}
             >
@@ -434,9 +446,9 @@ export function ChatView({
               type="button"
               onClick={() => setOnlyPinned((p) => !p)}
               aria-label="Toggle pinned messages"
-              className={`rounded-full p-2 transition-colors ${
+              className={`rounded-md p-1.5 transition-colors ${
                 onlyPinned
-                  ? 'bg-emerald-500/20 text-emerald-200'
+                  ? 'bg-white/15 text-white'
                   : 'text-zinc-400 hover:bg-white/[0.07] hover:text-white'
               }`}
             >
@@ -449,18 +461,18 @@ export function ChatView({
           <div className="flex items-center gap-2 border-b border-red-400/20 bg-red-500/10 px-5 py-2 text-xs text-red-200">
             <ShieldAlert className="h-4 w-4 shrink-0 text-red-300" />
             <span>
-              Raid mode is active — members who joined less than 24 hours ago cannot chat until raid mode is disabled.
+              Raid mode is active — accounts under 24 hours old cannot chat until disabled.
             </span>
           </div>
         )}
 
         <div
           ref={feedRef}
-          className="solaris-scroll flex-1 space-y-3.5 overflow-y-auto px-5 py-5"
+          className="solaris-scroll flex-1 space-y-2 overflow-y-auto py-4"
         >
           {filteredMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <div className="text-sm font-semibold text-white">
+              <div className="text-sm font-medium text-white">
                 #{activeChannelMeta.label}
               </div>
               <p className="mt-1 text-xs text-zinc-500">
@@ -471,6 +483,10 @@ export function ChatView({
             filteredMessages.map((msg) => {
               const topRole = msg.authorRoles[0];
               const fallbackColor = getAuthorAccentColor(msg.authorUsername);
+              const customNameColor = msg.authorNameColor || '';
+              const displayNameColor = topRole
+                ? undefined
+                : customNameColor || fallbackColor;
               const timeStr = new Date(msg.createdAt).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -484,14 +500,14 @@ export function ChatView({
               return (
                 <div
                   key={msg.id}
-                  className={`group relative rounded-2xl px-2.5 transition-colors hover:bg-white/[0.03] ${
+                  className={`group relative px-5 transition-colors hover:bg-white/[0.025] ${
                     settings.compactChat ? 'py-1' : 'py-1.5'
                   }`}
                 >
                   {msg.replyToAuthor && (
                     <div className="mb-1 flex items-center gap-1.5 pl-11 text-[11.5px] text-zinc-400">
-                      <span className="inline-block h-2.5 w-3 rounded-tl-md border-t border-l border-emerald-500/40" />
-                      <span className="font-semibold text-emerald-300">
+                      <span className="inline-block h-2.5 w-3 rounded-tl border-t border-l border-zinc-600" />
+                      <span className="font-medium text-zinc-300">
                         @{msg.replyToAuthor}
                       </span>
                       <span className="truncate">{msg.replyToSnippet}</span>
@@ -529,7 +545,7 @@ export function ChatView({
                                   WebkitBackgroundClip: 'text',
                                   color: 'transparent',
                                 }
-                              : {color: fallbackColor}
+                              : {color: displayNameColor}
                           }
                         >
                           {msg.authorDisplayName}
@@ -544,7 +560,7 @@ export function ChatView({
 
                         {topRole && (
                           <span
-                            className="rounded-full px-2 py-[1px] text-[10.5px] font-semibold text-white"
+                            className="rounded px-1.5 py-[1px] text-[10.5px] font-semibold text-white"
                             style={{
                               background: `linear-gradient(135deg, ${topRole.color1}, ${topRole.color2})`,
                             }}
@@ -560,7 +576,7 @@ export function ChatView({
                         )}
 
                         {msg.pinned && (
-                          <span className="text-[10.5px] font-medium text-emerald-300">
+                          <span className="text-[10.5px] font-medium text-zinc-400">
                             · Pinned
                           </span>
                         )}
@@ -571,12 +587,12 @@ export function ChatView({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                       <button
                         type="button"
                         onClick={() => setReplyTarget(msg)}
                         title="Reply"
-                        className="rounded-full p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+                        className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
                       >
                         <CornerUpLeft className="h-3.5 w-3.5" />
                       </button>
@@ -589,7 +605,7 @@ export function ChatView({
                           })
                         }
                         title="Report message"
-                        className="rounded-full p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
+                        className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
                       >
                         <Flag className="h-3.5 w-3.5" />
                       </button>
@@ -599,7 +615,7 @@ export function ChatView({
                           type="button"
                           onClick={() => handleTogglePin(msg.id)}
                           title="Pin message"
-                          className="rounded-full p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+                          className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
                         >
                           <Pin className="h-3.5 w-3.5" />
                         </button>
@@ -609,7 +625,7 @@ export function ChatView({
                           type="button"
                           onClick={() => handleDeleteMessage(msg.id)}
                           title="Delete message"
-                          className="rounded-full p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
+                          className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -624,16 +640,16 @@ export function ChatView({
 
         <div className="px-4 pb-4">
           {error && (
-            <div className="mb-2 rounded-full border border-red-400/30 bg-red-500/15 px-4 py-1.5 text-xs text-red-200">
+            <div className="mb-2 rounded-lg border border-red-400/30 bg-red-500/15 px-3.5 py-1.5 text-xs text-red-200">
               {error}
             </div>
           )}
 
           {replyTarget && (
-            <div className="mb-2 flex items-center justify-between rounded-full border border-emerald-500/25 bg-emerald-950/40 px-4 py-1.5 text-xs text-zinc-300">
+            <div className="mb-2 flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-xs text-zinc-300">
               <span className="truncate">
                 Replying to{' '}
-                <strong className="text-emerald-300">
+                <strong className="text-white">
                   @{replyTarget.authorUsername}
                 </strong>
                 : {replyTarget.content.slice(0, 60)}
@@ -641,7 +657,7 @@ export function ChatView({
               <button
                 type="button"
                 onClick={() => setReplyTarget(null)}
-                className="ml-2 rounded-full p-0.5 text-zinc-400 hover:text-white"
+                className="ml-2 rounded p-0.5 text-zinc-400 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -649,7 +665,7 @@ export function ChatView({
           )}
 
           {isTimedOut ? (
-            <div className="rounded-full border border-red-400/30 bg-red-500/10 px-5 py-3 text-center text-xs text-red-200">
+            <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-center text-xs text-red-200">
               You are timed out until{' '}
               {new Date(authUser.timeoutUntil!).toLocaleTimeString([], {
                 hour: '2-digit',
@@ -658,41 +674,34 @@ export function ChatView({
               .
             </div>
           ) : isRaidBlocked ? (
-            <div className="rounded-full border border-red-400/30 bg-red-500/10 px-5 py-3 text-center text-xs text-red-200">
+            <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-center text-xs text-red-200">
               Raid mode is enabled — accounts created less than 24 hours ago cannot chat until raid mode is disabled.
             </div>
           ) : (
-            <div className="relative flex items-center gap-2.5">
-              <AnimatePresence>
-                {showEmojis && (
-                  <motion.div
-                    initial={{opacity: 0, y: 8}}
-                    animate={{opacity: 1, y: 0}}
-                    exit={{opacity: 0, y: 8}}
-                    className="solaris-panel absolute right-14 bottom-14 z-20 flex items-center gap-1.5 rounded-full px-3 py-2"
-                  >
-                    {QUICK_EMOJIS.map((em) => (
-                      <button
-                        key={em}
-                        type="button"
-                        onClick={() => {
-                          setDraft((d) => d + em);
-                          setShowEmojis(false);
-                        }}
-                        className="rounded-full p-1 text-base transition-transform hover:scale-125"
-                      >
-                        {em}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+            <div className="relative flex items-center gap-2">
+              {showEmojis && (
+                <div className="absolute right-12 bottom-12 z-20 flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0d100e] px-2.5 py-1.5">
+                  {QUICK_EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => {
+                        setDraft((d) => d + em);
+                        setShowEmojis(false);
+                      }}
+                      className="rounded p-1 text-base transition-transform hover:scale-115"
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <form
                 onSubmit={handleSend}
-                className="flex flex-1 items-center gap-2.5"
+                className="flex flex-1 items-center gap-2"
               >
-                <div className="flex flex-1 items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#080d0a]/90 px-4 py-2.5 focus-within:border-emerald-400/45">
+                <div className="flex flex-1 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#101311] px-3.5 py-2.5 focus-within:border-white/30">
                   <input
                     type="text"
                     value={draft}
@@ -704,7 +713,7 @@ export function ChatView({
                     type="button"
                     onClick={() => setDraft((d) => d + ' @')}
                     title="Mention user"
-                    className="rounded-full p-1 text-zinc-400 hover:text-white"
+                    className="rounded p-1 text-zinc-400 hover:text-white"
                   >
                     <Paperclip className="h-4 w-4" />
                   </button>
@@ -712,7 +721,7 @@ export function ChatView({
                     type="button"
                     onClick={() => setShowEmojis((s) => !s)}
                     title="Emoji"
-                    className="rounded-full p-1 text-zinc-400 hover:text-white"
+                    className="rounded p-1 text-zinc-400 hover:text-white"
                   >
                     <Smile className="h-4 w-4" />
                   </button>
@@ -721,7 +730,7 @@ export function ChatView({
                 <button
                   type="submit"
                   aria-label="Send message"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/15 text-emerald-200 transition-colors hover:bg-emerald-500 hover:text-black"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.08] text-white transition-colors hover:bg-white hover:text-black"
                 >
                   <ArrowUpRight className="h-4 w-4" />
                 </button>
@@ -730,6 +739,48 @@ export function ChatView({
           )}
         </div>
       </div>
+
+      {/* Right Ranks & Members Sidebar (greatest to least rank) */}
+      <aside className="flex h-full w-[216px] shrink-0 flex-col border-l border-white/[0.07] bg-[#070908]/95 select-none">
+        <div className="border-b border-white/[0.07] px-4 py-3">
+          <span className="text-sm font-semibold text-white">
+            Ranks & Members ({members.length})
+          </span>
+        </div>
+        <div className="solaris-scroll flex-1 space-y-2 overflow-y-auto p-2.5">
+          {members.map((m) => {
+            const topRole = m.roles[0];
+            const fallbackColor = getAuthorAccentColor(m.username);
+            const nameColor = m.nameColor || (topRole ? topRole.color1 : fallbackColor);
+            return (
+              <button
+                key={m.username}
+                type="button"
+                onClick={() => setProfileTarget({username: m.username})}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05]"
+              >
+                <UserAvatar
+                  username={m.username}
+                  displayName={m.displayName}
+                  avatarUrl={m.avatarUrl}
+                  size="sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="truncate text-xs font-semibold"
+                    style={{color: nameColor}}
+                  >
+                    {m.displayName}
+                  </div>
+                  <div className="truncate text-[10.5px] text-zinc-500">
+                    {topRole ? `${topRole.name}` : `Rank ${m.maxRank}`}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
 
       <AnimatePresence>
         {profileTarget && (

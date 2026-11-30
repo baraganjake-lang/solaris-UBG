@@ -1,5 +1,4 @@
-import {ArrowRight, Lock, User, UserPlus} from 'lucide-react';
-import {AnimatePresence, motion} from 'motion/react';
+import {ArrowRight} from 'lucide-react';
 import {FormEvent, useState} from 'react';
 import {AuthUser} from '../types';
 
@@ -53,32 +52,27 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
 
   return (
     <div className="relative z-10 flex h-full w-full items-center justify-center px-5 py-8">
-      <motion.div
-        initial={{opacity: 0, y: 14}}
-        animate={{opacity: 1, y: 0}}
-        transition={{duration: 0.32, ease: [0.16, 1, 0.3, 1]}}
-        className="w-full max-w-[390px]"
-      >
-        <div className="mb-6 flex justify-center">
+      <div className="w-full max-w-[380px]">
+        <div className="mb-3 flex justify-center">
           <img
             src={SOLARIS_LOGO_URL}
             alt="Solaris"
             draggable={false}
-            className="h-14 w-auto object-contain drop-shadow-[0_0_20px_rgba(16,185,129,0.16)] select-none sm:h-16"
+            className="-my-4 h-32 w-auto object-contain select-none sm:h-36"
           />
         </div>
 
-        <div className="solaris-panel rounded-2xl p-6">
-          <div className="mb-5 grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-black/55 p-1">
+        <div className="rounded-xl border border-white/[0.09] bg-[#0a0c0b]/95 p-6">
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-black/50 p-1">
             <button
               type="button"
               onClick={() => {
                 setMode('signin');
                 setError(null);
               }}
-              className={`rounded-full py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'signin'
-                  ? 'bg-emerald-500 text-black'
+                  ? 'bg-white text-black'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -90,9 +84,9 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
                 setMode('register');
                 setError(null);
               }}
-              className={`rounded-full py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'register'
-                  ? 'bg-emerald-500 text-black'
+                  ? 'bg-white text-black'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -101,75 +95,57 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
-            <AnimatePresence initial={false} mode="popLayout">
-              {mode === 'register' && (
-                <motion.div
-                  key="display-name-field"
-                  initial={{opacity: 0, height: 0}}
-                  animate={{opacity: 1, height: 'auto'}}
-                  exit={{opacity: 0, height: 0}}
-                  transition={{duration: 0.2}}
-                  className="overflow-hidden"
-                >
-                  <label className="mb-1.5 block pl-2 text-xs font-medium text-zinc-300">
-                    Display name
-                  </label>
-                  <div className="flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-4 py-2.5 focus-within:border-emerald-400/50">
-                    <User className="h-4 w-4 shrink-0 text-zinc-400" />
-                    <input
-                      type="text"
-                      required={mode === 'register'}
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Display name"
-                      maxLength={40}
-                      className="w-full bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
-                    />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <div>
-              <label className="mb-1.5 block pl-2 text-xs font-medium text-zinc-300">
-                Username
-              </label>
-              <div className="flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-4 py-2.5 focus-within:border-emerald-400/50">
-                <User className="h-4 w-4 shrink-0 text-zinc-400" />
+            {mode === 'register' && (
+              <div>
+                <label className="mb-1.5 block text-xs text-zinc-400">
+                  Display name
+                </label>
                 <input
                   type="text"
                   required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="username"
-                  autoComplete="username"
-                  className="w-full bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Display name"
+                  maxLength={40}
+                  className="w-full rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
                 />
               </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs text-zinc-400">
+                Username
+              </label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="username"
+                autoComplete="username"
+                className="w-full rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
+              />
             </div>
 
             <div>
-              <label className="mb-1.5 block pl-2 text-xs font-medium text-zinc-300">
+              <label className="mb-1.5 block text-xs text-zinc-400">
                 Password
               </label>
-              <div className="flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-4 py-2.5 focus-within:border-emerald-400/50">
-                <Lock className="h-4 w-4 shrink-0 text-zinc-400" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete={
-                    mode === 'register' ? 'new-password' : 'current-password'
-                  }
-                  className="w-full bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
-                />
-              </div>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+                autoComplete={
+                  mode === 'register' ? 'new-password' : 'current-password'
+                }
+                className="w-full rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-white/35 focus:outline-none"
+              />
             </div>
 
             {error && (
-              <div className="rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+              <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
                 {error}
               </div>
             )}
@@ -177,23 +153,22 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-emerald-500 py-3 text-sm font-semibold text-black transition-colors hover:bg-emerald-400 disabled:opacity-60"
+              className="mt-1 flex w-full items-center justify-center gap-2 rounded-lg bg-white py-2.5 text-sm font-semibold text-black transition-colors hover:bg-zinc-200 disabled:opacity-60"
             >
-              {mode === 'register' ? (
-                <>
-                  <UserPlus className="h-4 w-4" />
-                  <span>{submitting ? 'Creating account...' : 'Create account'}</span>
-                </>
-              ) : (
-                <>
-                  <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
+              <span>
+                {mode === 'register'
+                  ? submitting
+                    ? 'Creating account...'
+                    : 'Create account'
+                  : submitting
+                    ? 'Signing in...'
+                    : 'Sign in'}
+              </span>
+              <ArrowRight className="h-4 w-4" />
             </button>
           </form>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

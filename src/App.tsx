@@ -1,4 +1,4 @@
-import {Flame, LogOut, Menu} from 'lucide-react';
+import {Menu} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useCallback, useEffect, useState} from 'react';
 import {AdminView} from './components/AdminView';
@@ -10,7 +10,6 @@ import {HyperbeamView} from './components/HyperbeamView';
 import {OrangeAurora} from './components/OrangeAurora';
 import {SettingsView} from './components/SettingsView';
 import {Sidebar} from './components/Sidebar';
-import {UserAvatar} from './components/UserAvatar';
 import {
   GamesView,
   LinkgenView,
@@ -388,6 +387,9 @@ export default function App() {
           <ShopView
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            authUser={authUser}
+            authToken={authToken}
+            onRefreshUser={refreshUser}
           />
         );
       case 'admin':
@@ -414,6 +416,7 @@ export default function App() {
               setAuthUser(updatedUser);
             }}
             onResetShortcuts={() => setShortcuts(DEFAULT_SHORTCUTS)}
+            onSignOut={handleSignOut}
           />
         );
       case 'home':
@@ -485,73 +488,30 @@ export default function App() {
                 type="button"
                 aria-label="Open navigation menu"
                 onClick={() => setMobileOpen(true)}
-                className="fixed top-4 left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.1] bg-black/55 text-neutral-200 backdrop-blur-md md:hidden"
+                className="fixed top-3.5 left-3.5 z-30 flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-[#0b0d0c]/90 text-zinc-200 transition-transform duration-150 active:scale-95 md:hidden"
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-4 w-4" />
               </button>
 
-              {/* Top-right username & site streak HUD */}
-              <motion.div
-                initial={settings.reducedMotion ? false : {opacity: 0, y: -10}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.35, ease: [0.16, 1, 0.3, 1]}}
-                className="solaris-panel fixed top-3 right-4 z-30 flex items-center gap-2.5 rounded-full py-1.5 pr-2 pl-2.5"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('settings', 'Settings')}
-                  className="flex items-center gap-2 rounded-full pr-1 transition-opacity hover:opacity-90"
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`${activeTab.id}-${activeTab.route}-${activeTab.query || ''}-${refreshNonce}`}
+                  initial={
+                    settings.reducedMotion ? {opacity: 0} : {opacity: 0, y: 8}
+                  }
+                  animate={{opacity: 1, y: 0}}
+                  exit={
+                    settings.reducedMotion ? {opacity: 0} : {opacity: 0, y: -6}
+                  }
+                  transition={{
+                    duration: settings.reducedMotion ? 0.1 : 0.22,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="relative z-10 h-full w-full"
                 >
-                  <UserAvatar
-                    username={authUser.username}
-                    displayName={authUser.displayName}
-                    avatarUrl={authUser.avatarUrl}
-                    size="xs"
-                  />
-                  <span className="max-w-[120px] truncate text-xs font-semibold text-white">
-                    @{authUser.username}
-                  </span>
-                </button>
-
-                <div className="h-3.5 w-px bg-white/[0.12]" />
-
-                <div
-                  title="Daily site streak"
-                  className="flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-950/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-100"
-                >
-                  <Flame className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="font-mono-tabular">
-                    {authUser.streak} {authUser.streak === 1 ? 'day' : 'days'}
-                  </span>
-                </div>
-
-                <motion.button
-                  whileHover={{scale: 1.08}}
-                  whileTap={{scale: 0.92}}
-                  type="button"
-                  onClick={handleSignOut}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="rounded-full p-1.5 text-neutral-400 transition-colors hover:bg-white/[0.1] hover:text-white"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </motion.button>
-              </motion.div>
-
-              <div className="relative z-10 h-full w-full">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={`${activeTab.id}-${activeTab.route}-${activeTab.query || ''}-${refreshNonce}`}
-                    initial={settings.reducedMotion ? false : {opacity: 0, y: 8}}
-                    animate={{opacity: 1, y: 0}}
-                    exit={settings.reducedMotion ? undefined : {opacity: 0, y: -6}}
-                    transition={{duration: 0.2, ease: [0.16, 1, 0.3, 1]}}
-                    className="h-full w-full"
-                  >
-                    {renderMainContent()}
-                  </motion.div>
-                </AnimatePresence>
-              </div>
+                  {renderMainContent()}
+                </motion.div>
+              </AnimatePresence>
             </main>
           </motion.div>
         )}
