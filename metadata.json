@@ -1,0 +1,6 @@
+{
+  "name": "Solaris",
+  "description": "Solaris — a sleek dark web portal and tab workspace illuminated by a flowing soft orange aurora.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

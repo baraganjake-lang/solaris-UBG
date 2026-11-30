@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-cursive: 'Dancing Script', cursive;
+    --font-display: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #040605;
+    color: #f4f4f5;
+    font-family: var(--font-sans);
+    overflow: hidden;
+  }
+}
+
+.font-cursive {
+  font-family: var(--font-cursive);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Flat dark-green-tinted obsidian panel */
+.solaris-panel {
+  background-color: rgba(10, 14, 12, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+/* Range slider */
+input[type='range'].solaris-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+input[type='range'].solaris-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #34d399;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+input[type='range'].solaris-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Subtle dark scrollbar */
+.solaris-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.solaris-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.solaris-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+.solaris-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.35);
+}
