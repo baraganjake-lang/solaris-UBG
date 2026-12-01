@@ -1,14 +1,25 @@
 import {
+  ArrowLeft,
   Check,
   Coins,
   Copy,
   ExternalLink,
+  Joystick,
   Link2,
+  Maximize2,
+  RotateCw,
+  Search,
   Trash2,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {FormEvent, useState} from 'react';
+import {FormEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {AuroraPreset, AuthUser, SolarisSettings} from '../types';
+import {
+  buildServerProxyUrl,
+  encodeWithScramjet,
+  hasActiveServiceWorker,
+  initScramjetProxy,
+} from '../utils/scramjet';
 
 function ViewShell({
   title,
@@ -39,19 +50,281 @@ function ViewShell({
   );
 }
 
-export function GamesView() {
-  return (
-    <ViewShell title="Games">
-      <motion.div
-        initial={{opacity: 0, y: 8}}
-        animate={{opacity: 1, y: 0}}
-        transition={{duration: 0.22, ease: [0.16, 1, 0.3, 1]}}
-        className="solaris-panel flex min-h-[280px] items-center justify-center rounded-xl p-10 text-center"
+interface GnmathGame {
+  id: number;
+  name: string;
+  author: string;
+  coverUrl: string | null;
+  htmlFile: string | null;
+  externalUrl: string | null;
+}
+
+const PAGE_SIZE = 60;
+
+export function GamesView({authToken}: {authToken: string}) {
+  const [games, setGames] = useState<GnmathGame[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const [activeGame, setActiveGame] = useState<GnmathGame | null>(null);
+  const [playerSrc, setPlayerSrc] = useState<string | null>(null);
+  const [playerKey, setPlayerKey] = useState(0);
+  const [launching, setLaunching] = useState(false);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    fetch('/api/games/gnmath', {
+      headers: {Authorization: `Bearer ${authToken}`},
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          games?: GnmathGame[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not load games catalog');
+        }
+        if (!cancelled) {
+          setGames(Array.isArray(data.games) ? data.games : []);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : 'Failed to load games',
+          );
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken]);
+
+  const filteredGames = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return games;
+    return games.filter(
+      (g) =>
+        g.name.toLowerCase().includes(q) ||
+        g.author.toLowerCase().includes(q),
+    );
+  }, [games, query]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query]);
+
+  const launchGame = async (game: GnmathGame) => {
+    setActiveGame(game);
+    setLaunching(true);
+    setPlayerSrc(null);
+
+    try {
+      if (game.htmlFile) {
+        setPlayerSrc(
+          `/api/games/gnmath/play?file=${encodeURIComponent(game.htmlFile)}`,
+        );
+      } else if (game.externalUrl) {
+        try {
+          await initScramjetProxy();
+          if (hasActiveServiceWorker()) {
+            const encoded = await encodeWithScramjet(game.externalUrl);
+            setPlayerSrc(encoded);
+          } else {
+            setPlayerSrc(buildServerProxyUrl(game.externalUrl));
+          }
+        } catch {
+          setPlayerSrc(buildServerProxyUrl(game.externalUrl));
+        }
+      }
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  const toggleFullscreen = () => {
+    const el = playerContainerRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    } else {
+      void el.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  if (activeGame) {
+    return (
+      <div
+        ref={playerContainerRef}
+        className="flex h-full w-full flex-col bg-[#080a09] pt-14 md:pt-0"
       >
-        <p className="text-base font-medium text-zinc-200">
-          soon cuz ur in testing mode! :3
-        </p>
-      </motion.div>
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#080a09] px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveGame(null);
+                setPlayerSrc(null);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Games</span>
+            </button>
+            <span className="h-3.5 w-px bg-white/[0.1]" />
+            <span className="truncate text-xs font-medium text-white">
+              {activeGame.name}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setPlayerKey((k) => k + 1)}
+              aria-label="Reload game"
+              title="Reload"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label="Fullscreen"
+              title="Fullscreen"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative flex-1 bg-black">
+          {launching || !playerSrc ? (
+            <div className="flex h-full items-center justify-center text-xs text-zinc-400">
+              Loading game...
+            </div>
+          ) : (
+            <iframe
+              key={`${playerSrc}-${playerKey}`}
+              src={playerSrc}
+              title={activeGame.name}
+              className="h-full w-full border-0 bg-black"
+              allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write"
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const displayedGames = filteredGames.slice(0, visibleCount);
+  const hasMore = displayedGames.length < filteredGames.length;
+
+  const rightSlot = (
+    <div className="flex items-center gap-3">
+      {!loading && (
+        <span className="font-mono-tabular text-xs text-zinc-500">
+          {filteredGames.length} games
+        </span>
+      )}
+      <div className="flex h-8 w-52 items-center gap-2 rounded-lg border border-white/[0.09] bg-black/45 px-2.5 focus-within:border-white/25 sm:w-64">
+        <Search className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search games..."
+          className="w-full bg-transparent text-xs text-white placeholder:text-zinc-500 focus:outline-none"
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <ViewShell title="Games" rightSlot={rightSlot}>
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          {Array.from({length: 12}).map((_, idx) => (
+            <div
+              key={idx}
+              className="overflow-hidden rounded-lg border border-white/[0.06] bg-white/[0.02]"
+            >
+              <div className="aspect-[16/10] animate-pulse bg-white/[0.04]" />
+              <div className="p-2.5">
+                <div className="h-3.5 w-2/3 animate-pulse rounded bg-white/[0.05]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : error ? (
+        <div className="solaris-panel rounded-xl p-8 text-center">
+          <p className="text-sm text-zinc-300">{error}</p>
+        </div>
+      ) : displayedGames.length === 0 ? (
+        <div className="solaris-panel rounded-xl p-8 text-center">
+          <p className="text-xs text-zinc-400">No games match "{query}".</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {displayedGames.map((game) => (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() => void launchGame(game)}
+                className="group overflow-hidden rounded-lg border border-white/[0.08] bg-[#0b0d0c]/90 text-left transition-colors hover:border-white/25 hover:bg-white/[0.05]"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/60">
+                  {game.coverUrl ? (
+                    <img
+                      src={game.coverUrl}
+                      alt={game.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                      <Joystick className="h-6 w-6" />
+                    </div>
+                  )}
+                </div>
+                <div className="px-2.5 py-2">
+                  <div className="truncate text-xs font-medium text-zinc-100 group-hover:text-white">
+                    {game.name}
+                  </div>
+                  {game.author && (
+                    <div className="mt-0.5 truncate text-[11px] text-zinc-500">
+                      {game.author}
+                    </div>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {hasMore && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white"
+              >
+                Load more ({filteredGames.length - displayedGames.length} left)
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </ViewShell>
   );
 }

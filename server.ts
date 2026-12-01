@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
+import {GoogleGenAI, ThinkingLevel} from '@google/genai';
+import EpoxyTransport from '@mercuryworkshop/epoxy-transport';
 import dotenv from 'dotenv';
 import express from 'express';
 import type {NextFunction, Request, Response} from 'express';
@@ -1939,6 +1942,499 @@ async function startServer(): Promise<void> {
       }
 
       res.json({terminated: true});
+    },
+  );
+
+  /* -------------------- Wisp / Epoxy Server Transport ------------------- */
+  const WISP_URL = 'wss://yenubg.onrender.com/wisp/';
+  let epoxyTransportPromise: Promise<EpoxyTransport> | null = null;
+
+  async function getEpoxyTransport(): Promise<EpoxyTransport> {
+    if (!epoxyTransportPromise) {
+      epoxyTransportPromise = (async () => {
+        const transport = new EpoxyTransport({wisp: WISP_URL});
+        await transport.init();
+        return transport;
+      })().catch((err) => {
+        epoxyTransportPromise = null;
+        throw err;
+      });
+    }
+    return epoxyTransportPromise;
+  }
+
+  function isSafeExternalUrl(raw: string): URL | null {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return null;
+      }
+      const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host === '0.0.0.0'
+      ) {
+        return null;
+      }
+      const ipVer = net.isIP(host);
+      if (ipVer === 4) {
+        const parts = host.split('.').map(Number);
+        if (
+          parts[0] === 10 ||
+          parts[0] === 127 ||
+          parts[0] === 0 ||
+          (parts[0] === 169 && parts[1] === 254) ||
+          (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+          (parts[0] === 192 && parts[1] === 168)
+        ) {
+          return null;
+        }
+      } else if (ipVer === 6) {
+        if (
+          host === '::1' ||
+          host.startsWith('fc') ||
+          host.startsWith('fd') ||
+          host.startsWith('fe80')
+        ) {
+          return null;
+        }
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchViaWispOrDirect(
+    targetUrl: string,
+    timeoutMs = 12000,
+  ): Promise<{
+    status: number;
+    contentType: string;
+    finalUrl: string;
+    body: Buffer;
+  }> {
+    const defaultHeaders = {
+      'user-agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      accept:
+        'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+    };
+
+    try {
+      const transport = await getEpoxyTransport();
+      const resp = await transport.request(
+        new URL(targetUrl),
+        'GET',
+        null,
+        new Headers(defaultHeaders),
+        AbortSignal.timeout(timeoutMs),
+      );
+      const h = resp.headers as unknown;
+      let contentType = 'application/octet-stream';
+      if (h && typeof (h as Headers).get === 'function') {
+        contentType = (h as Headers).get('content-type') || contentType;
+      } else if (h && typeof h === 'object') {
+        const rec = h as Record<string, string | string[]>;
+        const ctKey = Object.keys(rec).find(
+          (k) => k.toLowerCase() === 'content-type',
+        );
+        if (ctKey) {
+          const val = rec[ctKey];
+          contentType = Array.isArray(val) ? val[0] || contentType : val || contentType;
+        }
+      }
+      const body = resp.body
+        ? Buffer.from(
+            await new globalThis.Response(
+              resp.body as unknown as BodyInit,
+            ).arrayBuffer(),
+          )
+        : Buffer.alloc(0);
+
+      if (resp.status >= 200 && resp.status < 600) {
+        return {
+          status: resp.status,
+          contentType,
+          finalUrl: targetUrl,
+          body,
+        };
+      }
+    } catch {
+      epoxyTransportPromise = null;
+    }
+
+    const fallbackRes = await fetch(targetUrl, {
+      headers: defaultHeaders,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const contentType =
+      fallbackRes.headers.get('content-type') || 'application/octet-stream';
+    const body = Buffer.from(await fallbackRes.arrayBuffer());
+    return {
+      status: fallbackRes.status,
+      contentType,
+      finalUrl: fallbackRes.url || targetUrl,
+      body,
+    };
+  }
+
+  function sanitizeGnmathPath(raw: string): string | null {
+    const cleaned = raw.trim().replace(/^\/+/, '');
+    if (
+      !cleaned ||
+      cleaned.length > 200 ||
+      cleaned.includes('..') ||
+      cleaned.includes('//') ||
+      cleaned.includes('\\') ||
+      !/^[A-Za-z0-9._/-]+$/.test(cleaned)
+    ) {
+      return null;
+    }
+    return cleaned;
+  }
+
+  /* -------------------- Proxy Fallback (Restricted Iframes) ------------ */
+  app.get('/api/proxy/page', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const parsed = isSafeExternalUrl(rawUrl);
+    if (!parsed) {
+      res.status(400).send('Invalid or blocked URL');
+      return;
+    }
+
+    try {
+      const upstream = await fetchViaWispOrDirect(parsed.toString(), 15000);
+      const ctLower = upstream.contentType.toLowerCase();
+      const headSample = upstream.body
+        .subarray(0, 512)
+        .toString('utf8')
+        .trimStart()
+        .toLowerCase();
+      const isHtml =
+        ctLower.includes('text/html') ||
+        ctLower.includes('application/xhtml') ||
+        headSample.startsWith('<!doctype html') ||
+        headSample.startsWith('<html');
+
+      if (isHtml) {
+        let html = upstream.body.toString('utf8');
+        const baseHref = new URL('.', upstream.finalUrl).toString();
+        const escapedBase = baseHref.replace(/"/g, '&quot;');
+
+        // Strip frame-blocking meta tags if present
+        html = html.replace(
+          /<meta[^>]+http-equiv=["']?(?:Content-Security-Policy|X-Frame-Options)["']?[^>]*>/gi,
+          '',
+        );
+
+        // Inject base href and lightweight navigation interceptor so relative links & link clicks stay proxied
+        const bridgeSnippet = `<base href="${escapedBase}"><script>(function(){document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href');if(!h||h[0]==='#'||/^javascript:/i.test(h))return;try{var abs=new URL(h,document.baseURI).toString();if(/^https?:/i.test(abs)){ev.preventDefault();location.href='/api/proxy/page?url='+encodeURIComponent(abs);}}catch(_){}},true);document.addEventListener('submit',function(ev){var f=ev.target;if(!f||!f.action)return;if((f.method||'get').toLowerCase()==='get'){try{var u=new URL(f.action,document.baseURI);var fd=new FormData(f);fd.forEach(function(v,k){u.searchParams.set(k,String(v));});ev.preventDefault();location.href='/api/proxy/page?url='+encodeURIComponent(u.toString());}catch(_){}}},true);})();</script>`;
+
+        if (/<head[^>]*>/i.test(html)) {
+          html = html.replace(/<head[^>]*>/i, (m) => `${m}${bridgeSnippet}`);
+        } else {
+          html = `${bridgeSnippet}${html}`;
+        }
+
+        res.status(upstream.status);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(html);
+        return;
+      }
+
+      res.status(upstream.status);
+      res.setHeader('Content-Type', upstream.contentType);
+      res.send(upstream.body);
+    } catch {
+      res
+        .status(502)
+        .type('text/html; charset=utf-8')
+        .send(
+          '<!doctype html><html><body style="background:#080a09;color:#e4e4e7;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="text-align:center;"><p style="font-size:14px;">Could not load target site through proxy.</p></div></body></html>',
+        );
+    }
+  });
+
+  /* --------------------------- GnMath Games API ------------------------ */
+  interface GnmathCatalogItem {
+    id: number;
+    name: string;
+    author: string;
+    coverPath: string | null;
+    coverUrl: string | null;
+    htmlFile: string | null;
+    externalUrl: string | null;
+  }
+
+  let gnmathCache: {items: GnmathCatalogItem[]; fetchedAt: number} | null = null;
+  const GNMATH_CACHE_TTL_MS = 15 * 60 * 1000;
+
+  async function loadGnmathCatalog(): Promise<GnmathCatalogItem[]> {
+    if (gnmathCache && Date.now() - gnmathCache.fetchedAt < GNMATH_CACHE_TTL_MS) {
+      return gnmathCache.items;
+    }
+
+    const upstream = await fetchViaWispOrDirect(
+      'https://raw.githubusercontent.com/gn-math/assets/main/zones.json',
+      15000,
+    );
+    const raw = JSON.parse(upstream.body.toString('utf8')) as Array<{
+      id?: number;
+      name?: string;
+      cover?: string;
+      url?: string;
+      author?: string;
+    }>;
+
+    const items: GnmathCatalogItem[] = [];
+    for (const entry of raw) {
+      if (typeof entry.id !== 'number' || entry.id < 0 || !entry.name) continue;
+      const rawCover = typeof entry.cover === 'string' ? entry.cover : '';
+      const rawUrl = typeof entry.url === 'string' ? entry.url : '';
+
+      let coverPath: string | null = null;
+      let coverUrl: string | null = null;
+      if (rawCover.startsWith('{COVER_URL}/')) {
+        coverPath = sanitizeGnmathPath(rawCover.slice('{COVER_URL}/'.length));
+        if (coverPath) {
+          coverUrl = `/api/games/gnmath/cover/${coverPath
+            .split('/')
+            .map(encodeURIComponent)
+            .join('/')}`;
+        }
+      } else if (/^https?:\/\//i.test(rawCover)) {
+        coverUrl = rawCover;
+      }
+
+      let htmlFile: string | null = null;
+      let externalUrl: string | null = null;
+      if (rawUrl.startsWith('{HTML_URL}/')) {
+        htmlFile = sanitizeGnmathPath(rawUrl.slice('{HTML_URL}/'.length));
+      } else if (/^https?:\/\//i.test(rawUrl)) {
+        externalUrl = rawUrl;
+      }
+
+      if (!htmlFile && !externalUrl) continue;
+
+      items.push({
+        id: entry.id,
+        name: entry.name.trim(),
+        author: typeof entry.author === 'string' ? entry.author.trim() : '',
+        coverPath,
+        coverUrl,
+        htmlFile,
+        externalUrl,
+      });
+    }
+
+    gnmathCache = {items, fetchedAt: Date.now()};
+    return items;
+  }
+
+  app.get(
+    '/api/games/gnmath',
+    requireAuth,
+    async (_req: AuthedRequest, res: Response) => {
+      try {
+        const games = await loadGnmathCatalog();
+        res.json({games, total: games.length});
+      } catch {
+        res.status(502).json({error: 'Failed to load GnMath games catalog'});
+      }
+    },
+  );
+
+  app.get('/api/games/gnmath/cover/*', async (req: Request, res: Response) => {
+    const rawPath = String((req.params as Record<string, string>)[0] || '');
+    const safePath = sanitizeGnmathPath(decodeURIComponent(rawPath));
+    if (!safePath) {
+      res.status(400).send('Invalid cover path');
+      return;
+    }
+
+    try {
+      const upstream = await fetchViaWispOrDirect(
+        `https://raw.githubusercontent.com/gn-math/covers/main/${safePath}`,
+        12000,
+      );
+      if (upstream.status >= 400) {
+        res.status(upstream.status).end();
+        return;
+      }
+      res.setHeader(
+        'Content-Type',
+        upstream.contentType.startsWith('image/')
+          ? upstream.contentType
+          : 'image/png',
+      );
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(upstream.body);
+    } catch {
+      res.status(502).end();
+    }
+  });
+
+  app.get('/api/games/gnmath/play', async (req: Request, res: Response) => {
+    const rawFile = typeof req.query.file === 'string' ? req.query.file : '';
+    const safeFile = sanitizeGnmathPath(rawFile);
+    if (!safeFile) {
+      res.status(400).send('Invalid game file');
+      return;
+    }
+
+    try {
+      const upstream = await fetchViaWispOrDirect(
+        `https://raw.githubusercontent.com/gn-math/html/main/${safeFile}`,
+        18000,
+      );
+      if (upstream.status >= 400) {
+        res
+          .status(upstream.status)
+          .type('text/plain')
+          .send('Game file could not be fetched.');
+        return;
+      }
+
+      let html = upstream.body.toString('utf8');
+      // Rewrite blocked gn-math jsDelivr references to raw.githubusercontent.com
+      html = html.replace(
+        /https?:\/\/cdn\.jsdelivr\.net\/gh\/gn-math\/([^/"'\s<>]+)@(?:latest|main)\//gi,
+        'https://raw.githubusercontent.com/gn-math/$1/main/',
+      );
+      html = html.replace(
+        /https?:\/\/cdn\.jsdelivr\.net\/gh\/gn-math\/([^/"'\s<>]+)\//gi,
+        'https://raw.githubusercontent.com/gn-math/$1/main/',
+      );
+
+      if (!/<base\b/i.test(html)) {
+        const baseTag = '<base href="https://raw.githubusercontent.com/gn-math/html/main/">';
+        if (/<head[^>]*>/i.test(html)) {
+          html = html.replace(/<head[^>]*>/i, (m) => `${m}${baseTag}`);
+        } else {
+          html = `${baseTag}${html}`;
+        }
+      }
+
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.send(html);
+    } catch {
+      res
+        .status(502)
+        .type('text/html; charset=utf-8')
+        .send(
+          '<!doctype html><html><body style="background:#080a09;color:#e4e4e7;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><p style="font-size:14px;">Unable to load game right now.</p></body></html>',
+        );
+    }
+  });
+
+  /* --------------------------- Instant Gemini AI ----------------------- */
+  const ALLOWED_AI_MODELS = new Set([
+    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen',
+  ]);
+
+  app.post(
+    '/api/ai/chat',
+    requireAuth,
+    async (req: AuthedRequest, res: Response) => {
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+        res.status(503).json({
+          error: 'GEMINI_API_KEY is not configured on the server.',
+        });
+        return;
+      }
+
+      const requestedModel =
+        typeof req.body?.model === 'string' && ALLOWED_AI_MODELS.has(req.body.model)
+          ? req.body.model
+          : 'gemini-3.1-flash-lite';
+
+      const rawMessages = Array.isArray(req.body?.messages)
+        ? req.body.messages
+        : [];
+      const contents = rawMessages
+        .filter(
+          (m: unknown): m is {role: string; text: string} =>
+            Boolean(m) &&
+            typeof m === 'object' &&
+            typeof (m as {text?: unknown}).text === 'string' &&
+            Boolean((m as {text: string}).text.trim()),
+        )
+        .slice(-24)
+        .map((m: {role: string; text: string}) => ({
+          role: m.role === 'model' ? 'model' : 'user',
+          parts: [{text: m.text.slice(0, 8000)}],
+        }));
+
+      if (contents.length === 0) {
+        res.status(400).json({error: 'At least one message is required.'});
+        return;
+      }
+
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      const abortController = new AbortController();
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          abortController.abort();
+        }
+      });
+
+      try {
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
+        });
+
+        const thinkingLevel =
+          requestedModel === 'gemini-4-hydrogen'
+            ? ThinkingLevel.LOW
+            : ThinkingLevel.MINIMAL;
+
+        const stream = await ai.models.generateContentStream({
+          model: requestedModel,
+          contents,
+          config: {
+            systemInstruction:
+              'You are a concise, helpful assistant inside Solaris. Respond clearly and directly without filler.',
+            thinkingConfig: {thinkingLevel},
+            abortSignal: abortController.signal,
+          },
+        });
+
+        for await (const chunk of stream) {
+          if (abortController.signal.aborted) break;
+          const text = chunk.text;
+          if (text) {
+            res.write(`data: ${JSON.stringify({text})}\n\n`);
+          }
+        }
+
+        if (!abortController.signal.aborted) {
+          res.write('data: [DONE]\n\n');
+        }
+        res.end();
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          res.end();
+          return;
+        }
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Gemini request failed. Please try again.';
+        res.write(`data: ${JSON.stringify({error: message})}\n\n`);
+        res.end();
+      }
     },
   );
 

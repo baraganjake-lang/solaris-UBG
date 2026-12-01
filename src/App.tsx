@@ -2,6 +2,7 @@ import {Menu} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useCallback, useEffect, useState} from 'react';
 import {AdminView} from './components/AdminView';
+import {AIView} from './components/AIView';
 import {AuthScreen} from './components/AuthScreen';
 import {BrowseView} from './components/BrowseView';
 import {ChatView} from './components/ChatView';
@@ -315,7 +316,9 @@ export default function App() {
         ? 'Home'
         : route === 'vm'
           ? 'VM'
-          : route.charAt(0).toUpperCase() + route.slice(1));
+          : route === 'ai'
+            ? 'AI'
+            : route.charAt(0).toUpperCase() + route.slice(1));
     pushTabEntry({route, title: resolvedTitle});
   };
 
@@ -367,7 +370,9 @@ export default function App() {
           />
         );
       case 'games':
-        return <GamesView />;
+        return <GamesView authToken={authToken} />;
+      case 'ai':
+        return <AIView authToken={authToken} />;
       case 'chat':
         return (
           <ChatView

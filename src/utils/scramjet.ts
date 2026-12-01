@@ -48,10 +48,43 @@ async function waitForGlobals(timeoutMs = 5000): Promise<void> {
     typeof window.BareMux?.BareMuxConnection !== 'function'
   ) {
     if (Date.now() - start > timeoutMs) {
-      throw new Error('Scramjet or BareMux scripts failed to load.');
+      throw new Error('Proxy runtime scripts failed to load.');
     }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+}
+
+async function waitForController(timeoutMs = 2500): Promise<boolean> {
+  if (!('serviceWorker' in navigator)) return false;
+  if (navigator.serviceWorker.controller) return true;
+
+  return new Promise<boolean>((resolve) => {
+    const timer = window.setTimeout(() => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+      resolve(Boolean(navigator.serviceWorker.controller));
+    }, timeoutMs);
+
+    const onChange = () => {
+      if (navigator.serviceWorker.controller) {
+        window.clearTimeout(timer);
+        navigator.serviceWorker.removeEventListener(
+          'controllerchange',
+          onChange,
+        );
+        resolve(true);
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', onChange);
+  });
+}
+
+export function hasActiveServiceWorker(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    Boolean(navigator.serviceWorker.controller)
+  );
 }
 
 export function initScramjetProxy(): Promise<ScramjetControllerInstance> {
@@ -70,12 +103,18 @@ export function initScramjetProxy(): Promise<ScramjetControllerInstance> {
       },
     });
 
+    // Call init() strictly once before SW registration so IndexedDB config is written
+    // cleanly without triggering a second postMessage that skips WASM loading.
     await scramjet.init();
 
     if ('serviceWorker' in navigator) {
-      await navigator.serviceWorker.register('/sw.js', {scope: '/'});
-      await navigator.serviceWorker.ready;
-      await scramjet.init();
+      try {
+        await navigator.serviceWorker.register('/sw.js', {scope: '/'});
+        await navigator.serviceWorker.ready;
+        await waitForController(2500);
+      } catch {
+        // Restricted preview frames may block Service Workers; server fallback handles requests
+      }
     }
 
     const connection = new window.BareMux!.BareMuxConnection(
@@ -98,4 +137,16 @@ export function initScramjetProxy(): Promise<ScramjetControllerInstance> {
 export async function encodeWithScramjet(targetUrl: string): Promise<string> {
   const scramjet = controllerInstance || (await initScramjetProxy());
   return scramjet.encodeUrl(targetUrl);
+}
+
+export function createScramjetFrame(iframe: HTMLIFrameElement): void {
+  try {
+    controllerInstance?.createFrame?.(iframe);
+  } catch {
+    // Frame hook optional if SW unavailable
+  }
+}
+
+export function buildServerProxyUrl(targetUrl: string): string {
+  return `/api/proxy/page?url=${encodeURIComponent(targetUrl)}`;
 }

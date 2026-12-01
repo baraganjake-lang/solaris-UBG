@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Cpu,
   Joystick,
   LockKeyhole,
   MessageSquare,
@@ -44,6 +45,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   {route: 'games', label: 'Games', icon: Joystick},
+  {route: 'ai', label: 'AI', icon: Cpu},
   {route: 'chat', label: 'Chat', icon: MessageSquare},
   {route: 'vm', label: 'VM', icon: AppWindow},
   {route: 'linkgen', label: 'Linkgen', icon: Share2},
@@ -58,6 +60,8 @@ function getTabIcon(route: AppRoute) {
       return Compass;
     case 'games':
       return Joystick;
+    case 'ai':
+      return Cpu;
     case 'chat':
       return MessageSquare;
     case 'vm':

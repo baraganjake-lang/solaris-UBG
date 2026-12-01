@@ -2,6 +2,7 @@ export type AppRoute =
   | 'home'
   | 'browse'
   | 'games'
+  | 'ai'
   | 'chat'
   | 'vm'
   | 'linkgen'
