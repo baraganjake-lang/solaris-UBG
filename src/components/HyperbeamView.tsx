@@ -2,11 +2,11 @@ import Hyperbeam, {type HyperbeamEmbed} from '@hyperbeam/web';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Globe,
   Maximize2,
   Power,
   RotateCw,
-  ShieldCheck,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -17,11 +17,11 @@ interface HyperbeamViewProps {
   authToken: string;
 }
 
-const QUICK_SITES = [
-  {label: 'Google', url: 'https://www.google.com'},
-  {label: 'YouTube', url: 'https://www.youtube.com'},
-  {label: 'Wikipedia', url: 'https://www.wikipedia.org'},
-  {label: 'GitHub', url: 'https://github.com'},
+const BOOKMARKS = [
+  {label: 'Google', host: 'google.com', url: 'https://www.google.com'},
+  {label: 'YouTube', host: 'youtube.com', url: 'https://www.youtube.com'},
+  {label: 'Wikipedia', host: 'wikipedia.org', url: 'https://www.wikipedia.org'},
+  {label: 'GitHub', host: 'github.com', url: 'https://github.com'},
 ];
 
 export function HyperbeamView({authToken}: HyperbeamViewProps) {
@@ -243,173 +243,115 @@ export function HyperbeamView({authToken}: HyperbeamViewProps) {
   return (
     <div
       ref={stageRef}
-      className="flex h-full w-full flex-col bg-[#080a09]/92 pt-14 md:pt-0"
+      className="flex h-full w-full flex-col bg-[#080a09] pt-14 md:pt-0"
     >
-      {/* Top Browser Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-[#070908] px-3.5 py-2.5">
-        <div className="flex items-center gap-2 pr-1">
-          {connState === 'playing' && (
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          )}
-          {(connState === 'connecting' || connState === 'reconnecting') && (
-            <span className="h-2 w-2 rounded-full bg-amber-400" />
-          )}
-          <span className="text-xs font-semibold text-white">VM</span>
+      {/* Browser Bar (shown when active) */}
+      {session && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-[#080a09] px-3 py-2">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              title="Back"
+              aria-label="Back"
+              onClick={() => hbRef.current?.tabs.goBack().catch(() => {})}
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Forward"
+              aria-label="Forward"
+              onClick={() => hbRef.current?.tabs.goForward().catch(() => {})}
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Reload"
+              aria-label="Reload"
+              onClick={() => hbRef.current?.tabs.reload().catch(() => {})}
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <form
+            onSubmit={handleNavigate}
+            className="flex min-w-[160px] flex-1 items-center gap-2 rounded-md border border-white/[0.09] bg-black/50 px-3 py-1.5 focus-within:border-white/30"
+          >
+            <Globe className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+            <input
+              type="text"
+              value={addressInput}
+              onChange={(e) => setAddressInput(e.target.value)}
+              placeholder="Enter URL"
+              className="w-full bg-transparent text-xs text-white placeholder:text-zinc-600 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded bg-white/[0.09] px-2 py-0.5 text-[11px] font-medium text-zinc-200 hover:bg-white hover:text-black"
+            >
+              Go
+            </button>
+          </form>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={muted ? 'Unmute VM' : 'Mute VM'}
+              onClick={() => setMuted((m) => !m)}
+              className="rounded-md p-1.5 text-zinc-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              {muted || volume === 0 ? (
+                <VolumeX className="h-3.5 w-3.5" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5" />
+              )}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={muted ? 0 : volume}
+              onChange={(e) => {
+                setMuted(false);
+                setVolume(Number(e.target.value));
+              }}
+              className="solaris-range hidden w-16 lg:block"
+            />
+            <button
+              type="button"
+              title="Fullscreen"
+              aria-label="Fullscreen"
+              onClick={handleFullscreen}
+              className="rounded-md p-1.5 text-zinc-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={launching}
+              onClick={() => handleLaunch(true)}
+              className="rounded-md border border-white/[0.09] bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] disabled:opacity-50"
+            >
+              New
+            </button>
+            <button
+              type="button"
+              disabled={terminating}
+              onClick={handleEndSession}
+              className="inline-flex items-center gap-1 rounded-md border border-red-400/25 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-200 hover:bg-red-500/20 disabled:opacity-50"
+            >
+              <Power className="h-3 w-3" />
+              <span>{terminating ? 'Ending...' : 'End'}</span>
+            </button>
+          </div>
         </div>
-
-        {session ? (
-          <>
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                title="Back"
-                onClick={() => hbRef.current?.tabs.goBack().catch(() => {})}
-                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                title="Forward"
-                onClick={() => hbRef.current?.tabs.goForward().catch(() => {})}
-                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                title="Reload"
-                onClick={() => hbRef.current?.tabs.reload().catch(() => {})}
-                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleNavigate}
-              className="flex min-w-[160px] flex-1 items-center gap-2 rounded-lg border border-white/[0.09] bg-black/55 px-3 py-1.5 focus-within:border-white/30"
-            >
-              <Globe className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-              <input
-                type="text"
-                value={addressInput}
-                onChange={(e) => setAddressInput(e.target.value)}
-                placeholder="Enter URL"
-                className="w-full bg-transparent text-xs text-white placeholder:text-zinc-600 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="rounded bg-white/[0.1] px-2 py-0.5 text-[11px] font-medium text-zinc-200 hover:bg-white hover:text-black"
-              >
-                Go
-              </button>
-            </form>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label={muted ? 'Unmute VM' : 'Mute VM'}
-                onClick={() => setMuted((m) => !m)}
-                className="rounded-md p-1.5 text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                {muted || volume === 0 ? (
-                  <VolumeX className="h-3.5 w-3.5" />
-                ) : (
-                  <Volume2 className="h-3.5 w-3.5" />
-                )}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                onChange={(e) => {
-                  setMuted(false);
-                  setVolume(Number(e.target.value));
-                }}
-                className="solaris-range hidden w-16 lg:block"
-              />
-              <button
-                type="button"
-                title="Fullscreen"
-                onClick={handleFullscreen}
-                className="rounded-md p-1.5 text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={launching}
-                onClick={() => handleLaunch(true)}
-                className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11.5px] font-medium text-zinc-200 hover:bg-white/[0.1] disabled:opacity-50"
-              >
-                New
-              </button>
-              <button
-                type="button"
-                disabled={terminating}
-                onClick={handleEndSession}
-                className="inline-flex items-center gap-1 rounded-md border border-red-400/25 bg-red-500/10 px-2.5 py-1 text-[11.5px] font-medium text-red-200 hover:bg-red-500/20 disabled:opacity-50"
-              >
-                <Power className="h-3 w-3" />
-                <span>{terminating ? 'Ending...' : 'End'}</span>
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <form
-              onSubmit={handleIdleSubmit}
-              className="flex min-w-[160px] flex-1 items-center gap-2 rounded-lg border border-white/[0.09] bg-black/55 px-3 py-1.5 focus-within:border-white/30"
-            >
-              <Globe className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-              <input
-                type="text"
-                value={startUrl}
-                onChange={(e) => setStartUrl(e.target.value)}
-                placeholder="https://www.google.com"
-                className="w-full bg-transparent text-xs text-white placeholder:text-zinc-600 focus:outline-none"
-              />
-            </form>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setDarkMode((v) => !v)}
-                className={`rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
-                  darkMode
-                    ? 'border-white/25 bg-white/[0.1] text-white'
-                    : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-white'
-                }`}
-              >
-                Dark UI
-              </button>
-              <button
-                type="button"
-                onClick={() => setUblock((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
-                  ublock
-                    ? 'border-white/25 bg-white/[0.1] text-white'
-                    : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-white'
-                }`}
-              >
-                <ShieldCheck className="h-3 w-3" />
-                <span>uBlock</span>
-              </button>
-              <button
-                type="button"
-                disabled={launching}
-                onClick={() => handleLaunch(false)}
-                className="rounded-md bg-white px-3.5 py-1 text-[11.5px] font-semibold text-black transition-colors hover:bg-zinc-200 disabled:opacity-50"
-              >
-                {launching ? 'Starting...' : 'Launch'}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+      )}
 
       {(error || warningText) && (
         <div className="border-b border-white/[0.06] bg-black/50 px-4 py-2 text-xs">
@@ -420,31 +362,88 @@ export function HyperbeamView({authToken}: HyperbeamViewProps) {
 
       {/* Viewport */}
       {!session ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-          <div className="max-w-md space-y-4">
-            <div className="text-sm font-medium text-zinc-200">
-              Start a browser VM session
+        <div className="flex flex-1 flex-col items-center justify-center px-6">
+          <div className="w-full max-w-lg space-y-6">
+            <div>
+              <h1 className="text-lg font-semibold text-white">Browser VM</h1>
+              <p className="mt-1 text-xs text-zinc-400">
+                Open a remote browser session at any URL.
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {QUICK_SITES.map((site) => (
+            <form onSubmit={handleIdleSubmit} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="flex flex-1 items-center gap-2.5 rounded-lg border border-white/[0.1] bg-black/50 px-3.5 py-2.5 focus-within:border-white/35">
+                  <Globe className="h-4 w-4 shrink-0 text-zinc-500" />
+                  <input
+                    type="text"
+                    value={startUrl}
+                    onChange={(e) => setStartUrl(e.target.value)}
+                    placeholder="https://www.google.com"
+                    className="w-full bg-transparent text-sm text-white placeholder:text-zinc-600 focus:outline-none"
+                  />
+                </div>
                 <button
-                  key={site.url}
-                  type="button"
+                  type="submit"
                   disabled={launching}
-                  onClick={() => {
-                    setStartUrl(site.url);
-                    handleLaunch(false, site.url);
-                  }}
-                  className="rounded-lg border border-white/[0.09] bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-50"
+                  className="rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-black transition-colors hover:bg-zinc-200 disabled:opacity-50"
                 >
-                  {site.label}
+                  {launching ? 'Starting...' : 'Open'}
                 </button>
-              ))}
+              </div>
+
+              <div className="flex items-center gap-5 text-xs text-zinc-400">
+                <label className="flex cursor-pointer items-center gap-2 hover:text-zinc-200">
+                  <input
+                    type="checkbox"
+                    checked={darkMode}
+                    onChange={(e) => setDarkMode(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-white"
+                  />
+                  <span>Dark appearance</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 hover:text-zinc-200">
+                  <input
+                    type="checkbox"
+                    checked={ublock}
+                    onChange={(e) => setUblock(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-white"
+                  />
+                  <span>uBlock Origin</span>
+                </label>
+              </div>
+            </form>
+
+            <div className="border-t border-white/[0.08] pt-5">
+              <div className="mb-2.5 text-xs text-zinc-500">Quick links</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {BOOKMARKS.map((site) => (
+                  <button
+                    key={site.url}
+                    type="button"
+                    disabled={launching}
+                    onClick={() => {
+                      setStartUrl(site.url);
+                      handleLaunch(false, site.url);
+                    }}
+                    className="group flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-left transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] disabled:opacity-50"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
+                        {site.label}
+                      </div>
+                      <div className="truncate text-[11px] text-zinc-500">
+                        {site.host}
+                      </div>
+                    </div>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-600 group-hover:text-zinc-300" />
+                  </button>
+                ))}
+              </div>
             </div>
 
             {configured === false && (
-              <div className="rounded-lg border border-white/[0.08] bg-black/50 px-4 py-2.5 text-xs text-zinc-400">
+              <div className="text-xs text-zinc-500">
                 Browser VM service is currently unavailable.
               </div>
             )}
@@ -454,7 +453,7 @@ export function HyperbeamView({authToken}: HyperbeamViewProps) {
         <div className="relative flex-1 bg-black">
           <div ref={containerRef} className="h-full w-full" />
           {connState === 'connecting' && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/70 text-xs font-medium text-zinc-300">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/75 text-xs text-zinc-300">
               Connecting...
             </div>
           )}

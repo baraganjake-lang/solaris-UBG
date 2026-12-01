@@ -1,4 +1,5 @@
 import {Edit3, Lock, Plus, Trash2} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 import {FormEvent, useCallback, useEffect, useState} from 'react';
 import {
   AuthUser,
@@ -296,6 +297,14 @@ export function AdminView({
           </div>
         )}
 
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={section}
+            initial={{opacity: 0, y: 6}}
+            animate={{opacity: 1, y: 0}}
+            exit={{opacity: 0, y: -4}}
+            transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+          >
         {section === 'roles' && (
           <div className="grid gap-5 lg:grid-cols-5">
             <form
@@ -632,21 +641,25 @@ export function AdminView({
             </div>
           </div>
         )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      {inspectUsername && (
-        <ProfileModal
-          username={inspectUsername}
-          authToken={authToken}
-          authUser={authUser}
-          allRoles={roles}
-          onClose={() => setInspectUsername(null)}
-          onRefreshChat={() => {
-            loadOverview();
-            onRefreshUser();
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {inspectUsername && (
+          <ProfileModal
+            username={inspectUsername}
+            authToken={authToken}
+            authUser={authUser}
+            allRoles={roles}
+            onClose={() => setInspectUsername(null)}
+            onRefreshChat={() => {
+              loadOverview();
+              onRefreshUser();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

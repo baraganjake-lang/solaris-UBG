@@ -162,6 +162,7 @@ export interface SolarisSettings {
   badgeText: string;
   subtitleText: string;
   searchEngine: 'duckduckgo' | 'google' | 'bing';
+  proxyEngine: 'scramjet';
   reducedMotion: boolean;
   compactChat: boolean;
   chatSounds: boolean;
@@ -181,6 +182,7 @@ export const DEFAULT_SETTINGS: SolarisSettings = {
   badgeText: 'happy holidays!',
   subtitleText: 'solaris.app',
   searchEngine: 'google',
+  proxyEngine: 'scramjet',
   reducedMotion: false,
   compactChat: false,
   chatSounds: false,

@@ -1,8 +1,8 @@
 import {
   Check,
+  Coins,
   Copy,
   ExternalLink,
-  Gamepad2,
   Link2,
   Trash2,
 } from 'lucide-react';
@@ -45,15 +45,12 @@ export function GamesView() {
       <motion.div
         initial={{opacity: 0, y: 8}}
         animate={{opacity: 1, y: 0}}
-        transition={{duration: 0.24, ease: [0.16, 1, 0.3, 1]}}
-        className="solaris-panel flex min-h-[320px] flex-col items-center justify-center rounded-xl p-10 text-center"
+        transition={{duration: 0.22, ease: [0.16, 1, 0.3, 1]}}
+        className="solaris-panel flex min-h-[280px] items-center justify-center rounded-xl p-10 text-center"
       >
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-300">
-          <Gamepad2 className="h-6 w-6" />
-        </div>
-        <h2 className="text-lg font-semibold text-white">
+        <p className="text-base font-medium text-zinc-200">
           soon cuz ur in testing mode! :3
-        </h2>
+        </p>
       </motion.div>
     </ViewShell>
   );
@@ -281,14 +278,16 @@ export function ShopView({
   };
 
   const rightSlot = authUser ? (
-    <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-amber-300">
-      <span>🪙</span>
-      <span>{authUser.isOwner ? '999,999 (Infinite)' : `${authUser.coins ?? 0} coins`}</span>
+    <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
+      <Coins className="h-3.5 w-3.5 text-amber-400" />
+      <span className="font-mono-tabular">
+        {authUser.isOwner ? 'Infinite coins' : `${authUser.coins ?? 0} coins`}
+      </span>
     </div>
   ) : null;
 
   return (
-    <ViewShell title="Shop" subtitle="Customize your background themes and custom name colors" rightSlot={rightSlot}>
+    <ViewShell title="Shop" subtitle="Themes and name colors" rightSlot={rightSlot}>
       <div className="mb-6 flex gap-2 border-b border-white/[0.08] pb-3">
         <button
           type="button"
@@ -377,7 +376,7 @@ export function ShopView({
             animate={{opacity: 1, y: 0}}
             exit={{opacity: 0, y: -4}}
             transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-            className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+            className="solaris-panel divide-y divide-white/[0.06] rounded-xl"
           >
             {NAME_COLORS.map((item) => {
               const currentNameColor = (authUser?.nameColor || '').toLowerCase();
@@ -388,32 +387,26 @@ export function ShopView({
               return (
                 <div
                   key={item.id}
-                  className={`solaris-panel flex flex-col justify-between rounded-xl p-4 transition-all duration-150 hover:border-white/20 ${
-                    active ? '!border-white/35 !bg-white/[0.06]' : ''
-                  }`}
+                  className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-white/[0.025]"
                 >
-                  <div>
-                    <div className="mb-3 flex items-center justify-between">
-                      <div
-                        className="h-8 w-8 rounded-full border border-white/20 shadow-md"
-                        style={{backgroundColor: item.color}}
-                      />
-                      <span className="font-mono-tabular text-xs font-medium text-amber-300">
-                        {item.price === 0 ? 'Free' : `${item.price} coins`}
-                      </span>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className="h-4 w-4 shrink-0 rounded border border-white/20"
+                      style={{backgroundColor: item.color}}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="truncate text-sm font-medium"
+                          style={{color: item.color}}
+                        >
+                          {item.name}
+                        </span>
+                        <span className="font-mono-tabular text-xs text-zinc-500">
+                          · {item.price === 0 ? 'Free' : `${item.price} coins`}
+                        </span>
+                      </div>
                     </div>
-                    <h3
-                      className="text-sm font-semibold"
-                      style={{color: item.color}}
-                    >
-                      {item.name}
-                    </h3>
-                    <p className="mt-1 text-[11px] text-zinc-400">
-                      Preview:{' '}
-                      <span style={{color: item.color}}>
-                        {authUser?.displayName || 'Your Name'}
-                      </span>
-                    </p>
                   </div>
                   <button
                     type="button"
@@ -423,10 +416,10 @@ export function ShopView({
                         item.price,
                       )
                     }
-                    className={`mt-4 rounded-lg py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                    className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
                       active
                         ? 'bg-white text-black'
-                        : 'border border-white/[0.1] bg-white/[0.05] text-zinc-200 hover:bg-white/[0.1]'
+                        : 'border border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:bg-white/[0.1]'
                     }`}
                   >
                     {active ? 'Equipped' : 'Equip'}

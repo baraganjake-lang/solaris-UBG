@@ -21,7 +21,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import {AnimatePresence} from 'motion/react';
+import {AnimatePresence, motion} from 'motion/react';
 import {FormEvent, useCallback, useEffect, useRef, useState} from 'react';
 import {
   AuthUser,
@@ -109,12 +109,14 @@ export function ChatView({
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyPinned, setOnlyPinned] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [profileTarget, setProfileTarget] = useState<{
     username: string;
     reportMessage?: {id: string; content: string} | null;
   } | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const fetchChatState = useCallback(async () => {
     try {
@@ -202,13 +204,37 @@ export function ChatView({
   };
 
   const handleDeleteMessage = async (msgId: string) => {
-    const res = await fetch(`/api/chat/messages/${encodeURIComponent(msgId)}`, {
-      method: 'DELETE',
-      headers: {Authorization: `Bearer ${authToken}`},
-    });
-    if (res.ok) {
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+    setError(null);
+    try {
+      const res = await fetch(`/api/chat/messages/${encodeURIComponent(msgId)}`, {
+        method: 'DELETE',
+        headers: {Authorization: `Bearer ${authToken}`},
+      });
+      if (res.ok) {
+        setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data?.error || 'Could not delete message');
+      }
+    } catch {
+      setError('Could not delete message');
     }
+  };
+
+  const handleStartReply = (msg: ChatMessage) => {
+    setReplyTarget(msg);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const handleJumpToMessage = (msgId?: string) => {
+    if (!msgId) return;
+    const el = document.getElementById(`chat-msg-${msgId}`);
+    if (!el) return;
+    el.scrollIntoView({behavior: 'smooth', block: 'center'});
+    setHighlightedMsgId(msgId);
+    window.setTimeout(() => {
+      setHighlightedMsgId((cur) => (cur === msgId ? null : cur));
+    }, 1400);
   };
 
   const handleTogglePin = async (msgId: string) => {
@@ -387,13 +413,14 @@ export function ChatView({
               displayName={authUser.displayName}
               avatarUrl={authUser.avatarUrl}
               size="sm"
-              showOnlineDot
             />
             <div className="min-w-0">
               <div className="truncate text-xs font-medium text-white">
-                {authUser.username}
+                {authUser.displayName}
               </div>
-              <div className="text-[10.5px] text-zinc-400">Online</div>
+              <div className="truncate text-[10.5px] text-zinc-500">
+                @{authUser.username}
+              </div>
             </div>
           </button>
           <button
@@ -494,24 +521,33 @@ export function ChatView({
               const canDelete =
                 msg.authorUsername === authUser.username ||
                 authUser.isOwner ||
-                authUser.permissions.warn ||
-                authUser.permissions.timeout;
+                ((authUser.permissions.warn || authUser.permissions.timeout) &&
+                  authUser.maxRank > (msg.authorMaxRank ?? 0));
+              const isHighlighted = highlightedMsgId === msg.id;
 
               return (
-                <div
+                <motion.div
                   key={msg.id}
-                  className={`group relative px-5 transition-colors hover:bg-white/[0.025] ${
-                    settings.compactChat ? 'py-1' : 'py-1.5'
-                  }`}
+                  id={`chat-msg-${msg.id}`}
+                  initial={settings.reducedMotion ? false : {opacity: 0, y: 6}}
+                  animate={{opacity: 1, y: 0}}
+                  transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+                  className={`group relative px-5 transition-colors duration-200 hover:bg-white/[0.025] ${
+                    isHighlighted ? 'bg-white/[0.08]' : ''
+                  } ${settings.compactChat ? 'py-1' : 'py-1.5'}`}
                 >
                   {msg.replyToAuthor && (
-                    <div className="mb-1 flex items-center gap-1.5 pl-11 text-[11.5px] text-zinc-400">
-                      <span className="inline-block h-2.5 w-3 rounded-tl border-t border-l border-zinc-600" />
-                      <span className="font-medium text-zinc-300">
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToMessage(msg.replyToId)}
+                      className="mb-1 flex max-w-full items-center gap-1.5 pl-11 text-left text-[11.5px] text-zinc-400 transition-colors hover:text-zinc-200"
+                    >
+                      <span className="inline-block h-2.5 w-3 shrink-0 rounded-tl border-t border-l border-zinc-600" />
+                      <span className="shrink-0 font-medium text-zinc-300">
                         @{msg.replyToAuthor}
                       </span>
                       <span className="truncate">{msg.replyToSnippet}</span>
-                    </div>
+                    </button>
                   )}
 
                   <div className="flex items-start gap-3">
@@ -520,7 +556,7 @@ export function ChatView({
                       onClick={() =>
                         setProfileTarget({username: msg.authorUsername})
                       }
-                      className="mt-0.5 shrink-0"
+                      className="mt-0.5 shrink-0 transition-transform duration-150 active:scale-95"
                     >
                       <UserAvatar
                         username={msg.authorUsername}
@@ -587,35 +623,40 @@ export function ChatView({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity duration-150 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                       <button
                         type="button"
-                        onClick={() => setReplyTarget(msg)}
+                        onClick={() => handleStartReply(msg)}
                         title="Reply"
-                        className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+                        aria-label="Reply to message"
+                        className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
                       >
                         <CornerUpLeft className="h-3.5 w-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProfileTarget({
-                            username: msg.authorUsername,
-                            reportMessage: {id: msg.id, content: msg.content},
-                          })
-                        }
-                        title="Report message"
-                        className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
-                      >
-                        <Flag className="h-3.5 w-3.5" />
-                      </button>
+                      {msg.authorUsername !== authUser.username && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProfileTarget({
+                              username: msg.authorUsername,
+                              reportMessage: {id: msg.id, content: msg.content},
+                            })
+                          }
+                          title="Report message"
+                          aria-label="Report message"
+                          className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-500/15 hover:text-red-300"
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                       {(authUser.isOwner ||
                         authUser.permissions.accessAdminPanel) && (
                         <button
                           type="button"
                           onClick={() => handleTogglePin(msg.id)}
                           title="Pin message"
-                          className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+                          aria-label="Pin message"
+                          className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white"
                         >
                           <Pin className="h-3.5 w-3.5" />
                         </button>
@@ -625,14 +666,15 @@ export function ChatView({
                           type="button"
                           onClick={() => handleDeleteMessage(msg.id)}
                           title="Delete message"
-                          className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/15 hover:text-red-300"
+                          aria-label="Delete message"
+                          className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-500/15 hover:text-red-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })
           )}
@@ -645,24 +687,32 @@ export function ChatView({
             </div>
           )}
 
-          {replyTarget && (
-            <div className="mb-2 flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-xs text-zinc-300">
-              <span className="truncate">
-                Replying to{' '}
-                <strong className="text-white">
-                  @{replyTarget.authorUsername}
-                </strong>
-                : {replyTarget.content.slice(0, 60)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setReplyTarget(null)}
-                className="ml-2 rounded p-0.5 text-zinc-400 hover:text-white"
+          <AnimatePresence>
+            {replyTarget && (
+              <motion.div
+                initial={{opacity: 0, y: 6}}
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: 4}}
+                transition={{duration: 0.16, ease: [0.16, 1, 0.3, 1]}}
+                className="mb-2 flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-xs text-zinc-300"
               >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+                <span className="truncate">
+                  Replying to{' '}
+                  <strong className="text-white">
+                    @{replyTarget.authorUsername}
+                  </strong>
+                  : {replyTarget.content.slice(0, 60)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTarget(null)}
+                  className="ml-2 rounded p-0.5 text-zinc-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {isTimedOut ? (
             <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-center text-xs text-red-200">
@@ -679,30 +729,39 @@ export function ChatView({
             </div>
           ) : (
             <div className="relative flex items-center gap-2">
-              {showEmojis && (
-                <div className="absolute right-12 bottom-12 z-20 flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0d100e] px-2.5 py-1.5">
-                  {QUICK_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => {
-                        setDraft((d) => d + em);
-                        setShowEmojis(false);
-                      }}
-                      className="rounded p-1 text-base transition-transform hover:scale-115"
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <AnimatePresence>
+                {showEmojis && (
+                  <motion.div
+                    initial={{opacity: 0, y: 6, scale: 0.96}}
+                    animate={{opacity: 1, y: 0, scale: 1}}
+                    exit={{opacity: 0, y: 4, scale: 0.96}}
+                    transition={{duration: 0.15, ease: [0.16, 1, 0.3, 1]}}
+                    className="absolute right-12 bottom-12 z-20 flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0d100e] px-2.5 py-1.5"
+                  >
+                    {QUICK_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => {
+                          setDraft((d) => d + em);
+                          setShowEmojis(false);
+                        }}
+                        className="rounded p-1 text-base transition-transform hover:scale-115"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <form
                 onSubmit={handleSend}
                 className="flex flex-1 items-center gap-2"
               >
-                <div className="flex flex-1 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#101311] px-3.5 py-2.5 focus-within:border-white/30">
+                <div className="flex flex-1 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#101311] px-3.5 py-2.5 transition-colors focus-within:border-white/30">
                   <input
+                    ref={inputRef}
                     type="text"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
@@ -743,11 +802,11 @@ export function ChatView({
       {/* Right Ranks & Members Sidebar (greatest to least rank) */}
       <aside className="flex h-full w-[216px] shrink-0 flex-col border-l border-white/[0.07] bg-[#070908]/95 select-none">
         <div className="border-b border-white/[0.07] px-4 py-3">
-          <span className="text-sm font-semibold text-white">
-            Ranks & Members ({members.length})
+          <span className="text-xs font-semibold text-zinc-300">
+            Members · {members.length}
           </span>
         </div>
-        <div className="solaris-scroll flex-1 space-y-2 overflow-y-auto p-2.5">
+        <div className="solaris-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5">
           {members.map((m) => {
             const topRole = m.roles[0];
             const fallbackColor = getAuthorAccentColor(m.username);
@@ -773,7 +832,7 @@ export function ChatView({
                     {m.displayName}
                   </div>
                   <div className="truncate text-[10.5px] text-zinc-500">
-                    {topRole ? `${topRole.name}` : `Rank ${m.maxRank}`}
+                    {topRole ? topRole.name : 'Member'}
                   </div>
                 </div>
               </button>

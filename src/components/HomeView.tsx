@@ -10,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 import {FormEvent, useState} from 'react';
 import {ShortcutItem, SolarisSettings} from '../types';
 
@@ -85,7 +86,12 @@ export function HomeView({
 
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center px-6 pb-8">
-      <div className="flex w-full max-w-[540px] flex-col items-center text-center">
+      <motion.div
+        initial={settings.reducedMotion ? false : {opacity: 0, y: 10}}
+        animate={{opacity: 1, y: 0}}
+        transition={{duration: 0.28, ease: [0.16, 1, 0.3, 1]}}
+        className="flex w-full max-w-[540px] flex-col items-center text-center"
+      >
         <img
           src={SOLARIS_LOGO_URL}
           alt="Solaris"
@@ -93,16 +99,18 @@ export function HomeView({
           className="-my-5 h-40 w-auto object-contain select-none sm:-my-6 sm:h-48 md:h-52"
         />
 
-        {settings.subtitleText && (
-          <p className="mt-1 text-[13px] text-zinc-400">
-            {settings.subtitleText}
+        {(settings.subtitleText || settings.badgeText) && (
+          <p className="mt-1 flex items-center justify-center gap-2 text-[13px] text-zinc-400">
+            {settings.subtitleText && <span>{settings.subtitleText}</span>}
+            {settings.subtitleText && settings.badgeText && (
+              <span aria-hidden="true" className="text-zinc-600">
+                ·
+              </span>
+            )}
+            {settings.badgeText && (
+              <span className="text-zinc-300">{settings.badgeText}</span>
+            )}
           </p>
-        )}
-
-        {settings.badgeText && (
-          <div className="mt-2 rounded-md border border-white/[0.1] bg-black/50 px-3 py-0.5 text-[11.5px] font-medium text-zinc-300">
-            {settings.badgeText}
-          </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 w-full max-w-[460px]">
@@ -166,17 +174,32 @@ export function HomeView({
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0d100e]/85 px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.16] hover:bg-[#141816] hover:text-white"
+            className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0d100e]/85 px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-zinc-300 transition-all duration-150 hover:border-white/[0.16] hover:bg-[#141816] hover:text-white active:scale-[0.98]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add shortcut</span>
           </button>
         </div>
-      </div>
+      </motion.div>
 
-      {isAdding && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4">
-          <div className="w-full max-w-sm rounded-xl border border-white/[0.1] bg-[#0b0d0c] p-5">
+      <AnimatePresence>
+        {isAdding && (
+          <motion.div
+            initial={{opacity: 0}}
+            animate={{opacity: 1}}
+            exit={{opacity: 0}}
+            transition={{duration: 0.16}}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4"
+            onClick={() => setIsAdding(false)}
+          >
+            <motion.div
+              initial={{opacity: 0, scale: 0.96, y: 6}}
+              animate={{opacity: 1, scale: 1, y: 0}}
+              exit={{opacity: 0, scale: 0.96, y: 4}}
+              transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-xl border border-white/[0.1] bg-[#0b0d0c] p-5"
+            >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-white">Add shortcut</h2>
               <button
@@ -265,9 +288,10 @@ export function HomeView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

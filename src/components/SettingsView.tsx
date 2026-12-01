@@ -609,35 +609,6 @@ export function SettingsView({
                   </div>
                 </div>
 
-                <div className="grid gap-4 p-5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-xs text-zinc-400">
-                      Home Subtitle
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.subtitleText}
-                      onChange={(e) =>
-                        onUpdateSettings({subtitleText: e.target.value})
-                      }
-                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-white/35 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs text-zinc-400">
-                      Home Tag
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.badgeText}
-                      onChange={(e) =>
-                        onUpdateSettings({badgeText: e.target.value})
-                      }
-                      className="w-full rounded-lg border border-white/[0.09] bg-black/45 px-3 py-2 text-sm text-white focus:border-white/35 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
                 <div className="flex items-center justify-between p-5">
                   <div>
                     <div className="text-sm font-medium text-white">
@@ -863,6 +834,20 @@ export function SettingsView({
 
             {section === 'browser' && (
               <div className="solaris-panel divide-y divide-white/[0.06] rounded-xl">
+                <div className="flex items-center justify-between gap-4 p-5">
+                  <div>
+                    <div className="text-sm font-medium text-white">
+                      Proxy Engine
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Scramjet with Epoxy Wisp transport
+                    </div>
+                  </div>
+                  <span className="text-xs font-medium text-zinc-200">
+                    Scramjet
+                  </span>
+                </div>
+
                 <div className="p-5">
                   <label className="mb-2.5 block text-xs font-medium text-zinc-400">
                     Search Engine

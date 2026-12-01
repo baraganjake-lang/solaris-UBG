@@ -1942,6 +1942,45 @@ async function startServer(): Promise<void> {
     },
   );
 
+  /* ------------------- Scramjet / BareMux / Epoxy Assets ---------------- */
+  const scramjetDir = path.resolve(
+    process.cwd(),
+    'node_modules/@mercuryworkshop/scramjet/dist',
+  );
+  const baremuxDir = path.resolve(
+    process.cwd(),
+    'node_modules/@mercuryworkshop/bare-mux/dist',
+  );
+  const epoxyDir = path.resolve(
+    process.cwd(),
+    'node_modules/@mercuryworkshop/epoxy-transport/dist',
+  );
+
+  app.use(
+    '/scram',
+    express.static(scramjetDir, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.wasm')) {
+          res.setHeader('Content-Type', 'application/wasm');
+        }
+      },
+    }),
+  );
+  app.use('/baremux', express.static(baremuxDir));
+  app.use(
+    '/epoxy',
+    express.static(epoxyDir, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.mjs') || filePath.endsWith('.js')) {
+          res.setHeader(
+            'Content-Type',
+            'application/javascript; charset=utf-8',
+          );
+        }
+      },
+    }),
+  );
+
   if (!IS_PROD) {
     app.get('/@vite/client', (_req: Request, res: Response) => {
       res.type('application/javascript; charset=utf-8').send(`
